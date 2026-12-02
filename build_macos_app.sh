@@ -22,6 +22,7 @@ fi
 
 for required in \
   simulator/frontend/vendor/three/three.module.js \
+  "3D models/pioneer.glb" \
   images/RekordLight.icns \
   Gobos/all.svg
 do
@@ -43,13 +44,17 @@ rsync -a --exclude='vendor/three/addons/' \
   "${BUILD_FRONTEND_DIRECTORY}/"
 mkdir -p \
   "${BUILD_FRONTEND_DIRECTORY}/vendor/three/addons/controls" \
-  "${BUILD_FRONTEND_DIRECTORY}/vendor/three/addons/lines"
+  "${BUILD_FRONTEND_DIRECTORY}/vendor/three/addons/lines" \
+  "${BUILD_FRONTEND_DIRECTORY}/vendor/three/addons/loaders" \
+  "${BUILD_FRONTEND_DIRECTORY}/vendor/three/addons/utils"
 for addon in \
   controls/OrbitControls.js \
   controls/TransformControls.js \
   lines/LineMaterial.js \
   lines/LineSegments2.js \
-  lines/LineSegmentsGeometry.js
+  lines/LineSegmentsGeometry.js \
+  loaders/GLTFLoader.js \
+  utils/BufferGeometryUtils.js
 do
   cp \
     "${PROJECT_ROOT}/simulator/frontend/vendor/three/addons/${addon}" \
@@ -68,6 +73,7 @@ done
   --include-data-dir="${BUILD_FRONTEND_DIRECTORY}=simulator/frontend" \
   --include-data-dir="images=images" \
   --include-data-dir="Gobos=Gobos" \
+  --include-data-dir="3D models=3D models" \
   --nofollow-import-to=mypy \
   --python-flag=no_docstrings \
   --include-module="webview.platforms.cocoa" \

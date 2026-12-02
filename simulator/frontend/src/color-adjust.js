@@ -1,8 +1,8 @@
 import { localText } from "./i18n.js?v=20260802-41";
+import { renderFixtureActivity } from "./fixture-activity.js?v=20260811-7";
 
-const CATEGORY_ORDER = ["PAR", "MH", "BAR", "MIRRORBALL", "STROBE"];
 const DEFAULT_PALETTE = [
-  "#FFFFFF", "#D9D9D9", "#A0A0A0", "#606060",
+  "#FFFFFF",
   "#FF001F", "#FF1744", "#FF4500", "#FF6D00",
   "#FF9800", "#FFB300", "#FFDD00", "#FFFF00",
   "#AEEA00", "#76FF03", "#00E63D", "#00FF72",
@@ -39,10 +39,8 @@ export function setupColorAdjust({
   const open = document.querySelector("#color-adjust-open");
   const close = document.querySelector("#color-adjust-close");
   const allMacros = document.querySelector("#color-adjust-all-macros");
-  const allFixtures = document.querySelector("#color-adjust-all-fixtures");
   const macroOptions = document.querySelector("#color-adjust-macro-options");
-  const categoryOptions = document.querySelector("#color-adjust-category-options");
-  const fixtureOptions = document.querySelector("#color-adjust-fixture-options");
+  const fixtureActivity = document.querySelector("#color-adjust-fixture-activity");
   const status = document.querySelector("#color-adjust-status");
   const rows = document.querySelector("#color-adjust-colour-rows");
   const dialog = document.querySelector("#color-adjust-dialog");
@@ -70,6 +68,7 @@ export function setupColorAdjust({
     wheel_overrides: {},
   };
   let requestId = 0;
+  let selectedFixtureIds = new Set();
 
   const checkedValues = (container) => new Set(
     [...container.querySelectorAll("input:checked")].map((input) => input.value),
@@ -80,24 +79,13 @@ export function setupColorAdjust({
     allMacros.checked = macroInputs.length > 0 && macroInputs.every((input) => input.checked);
     allMacros.indeterminate = macroInputs.some((input) => input.checked) && !allMacros.checked;
 
-    const fixtureInputs = [...fixtureOptions.querySelectorAll("input")];
-    allFixtures.checked = fixtureInputs.length > 0 && fixtureInputs.every((input) => input.checked);
-    allFixtures.indeterminate = fixtureInputs.some((input) => input.checked) && !allFixtures.checked;
-    categoryOptions.querySelectorAll("input").forEach((categoryInput) => {
-      const children = fixtureInputs.filter(
-        (input) => input.dataset.category === categoryInput.value,
-      );
-      categoryInput.checked = children.length > 0 && children.every((input) => input.checked);
-      categoryInput.indeterminate = children.some((input) => input.checked)
-        && !categoryInput.checked;
-    });
   }
 
   function renderTable() {
     rows.replaceChildren();
     if (!data) return;
     const selectedMacros = checkedValues(macroOptions);
-    const selectedFixtures = checkedValues(fixtureOptions);
+    const selectedFixtures = selectedFixtureIds;
     const aggregate = new Map();
     data.usages.forEach((usage) => {
       if (!selectedMacros.has(usage.macro_path)
@@ -184,7 +172,7 @@ export function setupColorAdjust({
     palette.replaceChildren(...paletteSettings.palette.map(
       (hex, index) => colourButton(hex, hex, { type: "palette", index }),
     ));
-    const selectedFixtures = checkedValues(fixtureOptions);
+    const selectedFixtures = selectedFixtureIds;
     const exactColours = new Map();
     selectedFixtures.forEach((fixtureId) => {
       (data.wheel_colours?.[fixtureId] || []).forEach((wheelColour) => {
@@ -269,23 +257,17 @@ export function setupColorAdjust({
 
   function renderOptions() {
     macroOptions.replaceChildren();
-    categoryOptions.replaceChildren();
-    fixtureOptions.replaceChildren();
     data.macros.forEach((macro) => {
       const option = checkbox(macro.path, macro.phase || macro.name);
       macroOptions.append(option.wrapper);
     });
-    CATEGORY_ORDER.filter(
-      (category) => data.fixtures.some((fixture) => fixture.category === category),
-    ).forEach((category) => {
-      const option = checkbox(category, category, "color-adjust-category");
-      categoryOptions.append(option.wrapper);
-    });
-    data.fixtures.forEach((fixture) => {
-      const option = checkbox(fixture.fixture_id, fixture.label);
-      option.input.dataset.category = fixture.category;
-      fixtureOptions.append(option.wrapper);
-    });
+    selectedFixtureIds = new Set(data.fixtures.map((fixture) => fixture.fixture_id));
+    const selectionChanged = (selected) => {
+      selectedFixtureIds = selected;
+      renderFixtureActivity(fixtureActivity, data.fixtures, selectedFixtureIds, selectionChanged);
+      renderTable();
+    };
+    renderFixtureActivity(fixtureActivity, data.fixtures, selectedFixtureIds, selectionChanged);
     updateParentCheckboxes();
     renderTable();
   }
@@ -296,8 +278,7 @@ export function setupColorAdjust({
     data = undefined;
     rows.replaceChildren();
     macroOptions.replaceChildren();
-    categoryOptions.replaceChildren();
-    fixtureOptions.replaceChildren();
+    fixtureActivity.replaceChildren();
     if (!groupKey) {
       status.textContent = text("Aucun groupe sélectionné.", "No group selected.");
       return;
@@ -337,26 +318,7 @@ export function setupColorAdjust({
     updateParentCheckboxes();
     renderTable();
   });
-  allFixtures.addEventListener("change", () => {
-    fixtureOptions.querySelectorAll("input").forEach((input) => {
-      input.checked = allFixtures.checked;
-    });
-    updateParentCheckboxes();
-    renderTable();
-  });
   macroOptions.addEventListener("change", () => {
-    updateParentCheckboxes();
-    renderTable();
-  });
-  fixtureOptions.addEventListener("change", () => {
-    updateParentCheckboxes();
-    renderTable();
-  });
-  categoryOptions.addEventListener("change", (event) => {
-    const category = event.target.value;
-    fixtureOptions.querySelectorAll("input").forEach((input) => {
-      if (input.dataset.category === category) input.checked = event.target.checked;
-    });
     updateParentCheckboxes();
     renderTable();
   });
@@ -371,7 +333,7 @@ export function setupColorAdjust({
         old_value: editedColour.value,
         new_value: signedArgb(replacementHex),
         macro_paths: [...checkedValues(macroOptions)],
-        fixture_ids: [...checkedValues(fixtureOptions)],
+        fixture_ids: [...selectedFixtureIds],
       });
       dialog.close();
       await load();

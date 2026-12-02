@@ -134,7 +134,7 @@ function patchFixtureLabel(fixtureId) {
     strobe: "Strobe",
     mirrorball: "Mirrorball Spot",
   };
-  return `${names[match[1]]} ${match[2]}${match[3] ? " (Simple)" : ""}`;
+  return `${names[match[1]]} ${match[2]}${match[3] ? " (S)" : ""}`;
 }
 
 function numberInput(value, min, max) { const input = document.createElement("input"); input.type = "number"; input.min = min; input.max = max; input.value = value; return input; }

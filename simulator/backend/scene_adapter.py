@@ -79,9 +79,7 @@ class SceneAdapter:
             except ValueError as error:
                 errors.append(f"{file_path.name}: {error}")
                 continue
-            fixture_indices = (
-                (1, 2) if fixture_type is FixtureType.STROBE else (fixture_index,)
-            )
+            fixture_indices = (fixture_index,)
             for index in fixture_indices:
                 suffix = "-simple" if simple else ""
                 fixture_id = f"{prefix}-{index}{suffix}"
@@ -126,7 +124,7 @@ class SceneAdapter:
         )
 
     def default_fixtures(self) -> tuple[FixtureDefinition, ...]:
-        """Définit le rig virtuel complet, dont deux stroboscopes."""
+        """Définit le rig virtuel avec l'unique strobe et le laser Rekordbox."""
 
         fixtures: list[FixtureDefinition] = []
         for fixture_type, prefix, y, tilt, positions in (
@@ -139,7 +137,7 @@ class SceneAdapter:
                 -25.0,
                 (-4.5, -1.5, 1.5, 4.5, -5.5, 5.5),
             ),
-            (FixtureType.STROBE, "strobe", 4.0, 0.0, (-2.0, 2.0)),
+            (FixtureType.STROBE, "strobe", 4.0, 0.0, (-2.0,)),
         ):
             for index, x in enumerate(positions, start=1):
                 fixtures.append(
@@ -157,6 +155,13 @@ class SceneAdapter:
                 fixture_id="mirrorball-1",
                 fixture_type=FixtureType.MIRRORBALL,
                 transform=FixtureTransform(x=0.0, y=5.0, z=0.0, tilt=0.0),
+            )
+        )
+        fixtures.append(
+            FixtureDefinition(
+                fixture_id="laser-1",
+                fixture_type=FixtureType.PAR,
+                transform=FixtureTransform(x=2.0, y=4.0, z=3.0, tilt=0.0),
             )
         )
         return tuple(fixtures)
@@ -245,8 +250,7 @@ class SceneAdapter:
         x = positions[(index - 1) % len(positions)]
         return FixtureDefinition(
             fixture_id=(
-                f"{prefix_override or prefix}-{index}"
-                f"{'-simple' if simple else ''}"
+                f"{prefix_override or prefix}-{index}" f"{'-simple' if simple else ''}"
             ),
             fixture_type=fixture_type,
             transform=FixtureTransform(x=x, y=y, z=3.0, tilt=tilt),

@@ -7,10 +7,13 @@ automatic lighting generator from the original application.
 ## Features
 
 - 3D visualisation of XML lighting scenes
+- complete stage environment with desk, DJ deck, and turntables
+- animated camera and detachable 3D view
 - scene and macro playback
-- fixture placement and visual rig editing
+- current fixture placement, movement-test, and macro editing tools
 - DMX output through Art-Net, Enttec DMX USB Pro, or Open DMX USB
 - fixture patching and direct-control tools
+- OSC monitoring and optional remote display
 - local web interface; no cloud service is required
 
 ## Requirements
@@ -31,7 +34,8 @@ browser from opening automatically.
 
 ## Native applications
 
-The native build embeds the web interface, images, and the `Gobos` directory.
+The native build embeds the web interface, images, the `Gobos` directory, and
+the models from `3D models/` used by the desk and DJ deck.
 Build outputs are written to `dist/` and are intentionally excluded from Git.
 
 On macOS:

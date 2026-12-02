@@ -7,16 +7,19 @@ export function setupDirectControlLive({ load, toggle }) {
   let actions = [];
   let payloadFixtures = [];
   let activationSequence = 0;
+  let enabled = true;
 
   function render() {
     container.replaceChildren(...actions.map((action) => {
       const button = document.createElement("button");
       button.type = "button";
+      button.disabled = !enabled;
       button.classList.toggle("active", Boolean(action.active));
       const number = document.createElement("strong"); number.textContent = action.button_num;
       const title = document.createElement("span"); title.textContent = action.name || "—";
       button.append(number, title);
       button.onclick = async () => {
+        if (!enabled) return;
         try {
           const result = await toggle(action.button_num, !action.active);
           const deactivated = new Set(result.deactivated_buttons || []);
@@ -58,13 +61,32 @@ export function setupDirectControlLive({ load, toggle }) {
     if (actions.length) { render(); return; }
     await reload();
   }
+
+  async function setEnabled(nextEnabled) {
+    enabled = Boolean(nextEnabled);
+    if (!enabled) {
+      const activeActions = actions.filter((action) => action.active);
+      for (const action of activeActions) {
+        try {
+          const result = await toggle(action.button_num, false);
+          action.active = false;
+          window.dispatchEvent(new CustomEvent("directcontrolchange", {
+            detail: { ...result, active: false, action, fixtures: payloadFixtures },
+          }));
+        } catch (error) {
+          message.textContent = error.message;
+        }
+      }
+    }
+    if (!panel.hidden) render();
+  }
   window.addEventListener("languagechange", () => {
     if (!panel.hidden && !actions.length) {
       message.textContent = localText("Aucune action disponible", "No action available", "Ninguna acción disponible");
     }
   });
   window.addEventListener("directcontrolsupdated", reload);
-  return { setVisible };
+  return { setVisible, setEnabled };
 }
 
 export function applyDirectControlVisual(frame, controls) {

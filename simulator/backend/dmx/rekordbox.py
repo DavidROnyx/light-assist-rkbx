@@ -39,6 +39,19 @@ class RekordboxLightingImporter:
 
     def inspect(self, lighting_directory: Path) -> RekordboxImportResult:
         paths = _database_paths(lighting_directory)
+        return self.inspect_databases(paths["user"], paths["master"], paths["macro"])
+
+    def inspect_databases(
+        self, user_database: Path, fixture_database: Path, macro_database: Path
+    ) -> RekordboxImportResult:
+        paths = {
+            "user": user_database,
+            "master": fixture_database,
+            "macro": macro_database,
+        }
+        missing = [path.name for path in paths.values() if not path.is_file()]
+        if missing:
+            raise ValueError(f"Base(s) Rekordbox introuvable(s): {', '.join(missing)}")
         connection = _open_read_only(paths["user"])
         try:
             connection.execute(
@@ -144,6 +157,15 @@ class RekordboxLightingImporter:
 
     def import_patch(self, lighting_directory: Path) -> RekordboxImportResult:
         result = self.inspect(lighting_directory)
+        self.patch_service.save(result.patch)
+        return result
+
+    def import_databases(
+        self, user_database: Path, fixture_database: Path, macro_database: Path
+    ) -> RekordboxImportResult:
+        result = self.inspect_databases(
+            user_database, fixture_database, macro_database
+        )
         self.patch_service.save(result.patch)
         return result
 

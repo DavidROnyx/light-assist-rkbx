@@ -76,6 +76,11 @@ export function setBeamGoboLibraries(beams, payload) {
         beam.goboPrismGeometries.set(slotNumber, prismGeometry);
         beam.goboPrismTextures.set(slotNumber, prismTexture);
         if (beam.goboSlot === slotNumber) {
+          // Le slot peut devenir actif avant la fin du chargement de son image.
+          // Conserver alors explicitement la texture active : sans cela
+          // updateGoboProjection() ne repasse plus ici (slot/prisme inchangés)
+          // et la rotation reçoit une géométrie visible mais aucun gobo actif.
+          beam.goboTexture = loadedTexture;
           beam.fixture.lights.forEach((light) => {
             light.map = beam.prismEnabled ? prismTexture : loadedTexture;
           });
@@ -94,6 +99,7 @@ export function setBeamGoboLibraries(beams, payload) {
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.wrapS = THREE.ClampToEdgeWrapping;
       texture.wrapT = THREE.ClampToEdgeWrapping;
+      texture.center.set(0.5, 0.5);
       beam.goboTextures.set(slotNumber, texture);
     }
   }
@@ -222,6 +228,15 @@ export function updateBeams(
       ? 0
       : Math.min(Math.max(now - beam.lastPrismUpdate, 0), 0.1);
     beam.lastPrismUpdate = now;
+    const strobeDelta = beam.lastStrobeUpdate === undefined
+      ? 0
+      : Math.max(now - beam.lastStrobeUpdate, 0);
+    beam.lastStrobeUpdate = now;
+    if (state.strobe_hz > 0 && playbackRunning) {
+      beam.strobePhase = ((beam.strobePhase || 0) + state.strobe_hz * strobeDelta) % 1;
+    } else if (state.strobe_hz <= 0) {
+      beam.strobePhase = 0;
+    }
     if (playbackStopped && !editMode) {
       beam.parts.forEach(({ mesh, material, goboGroup, goboMaterial }) => {
         mesh.visible = false;
@@ -266,9 +281,11 @@ export function updateBeams(
         light.intensity *= 2;
       });
     }
-    if (!beam.prismEnabled) {
-      beam.prismRotation = 0;
-    } else if (playbackRunning) {
+    // ROTATE est une propriété du faisceau/gobo. Le prisme modifie la
+    // projection, mais ne doit pas être le verrou qui autorise l'animation.
+    // Cela évite aussi de perdre la phase lors d'un changement de gobo ou de
+    // l'activation du lien "prism linked with rotate".
+    if (playbackRunning && Math.abs(state.rotate_speed || 0) > 0.0001) {
       beam.prismRotation = (
         beam.prismRotation
         + THREE.MathUtils.degToRad(
@@ -276,6 +293,15 @@ export function updateBeams(
         )
       ) % (Math.PI * 2);
     }
+    // La projection du SpotLight doit suivre le volume du faisceau dans tous
+    // les contextes, y compris le mode édition qui quitte la fonction plus bas.
+    const projectedGoboTexture = beam.prismEnabled
+      ? beam.goboPrismTextures?.get(beam.goboSlot)
+      : beam.goboTextures?.get(beam.goboSlot);
+    if (projectedGoboTexture) {
+      projectedGoboTexture.rotation = -beam.prismRotation;
+    }
+    rotateSpotLightProjection(beam.fixture, beam.prismRotation);
     refreshGeometry(beam);
     if (editMode) {
       const selected = state.fixture_id === selectedFixtureId;
@@ -315,13 +341,12 @@ export function updateBeams(
       });
       continue;
     }
-    const flashing = state.strobe_hz > 0 && Math.floor(now * state.strobe_hz * 2) % 2 === 1;
+    const flashing = state.strobe_hz > 0 && beam.strobePhase >= 0.5;
     const intensity = enabled && state.active && !flashing ? state.dimmer : 0;
     const density = beam.fixture.beamDensity / 50;
     if (beam.fixture.type === "strobe") {
       const washIntensity = beam.fixture.strobeIntensity / 100;
-      const pulseOn = state.strobe_hz <= 0
-        || (now * state.strobe_hz) % 1 < 0.2;
+      const pulseOn = state.strobe_hz <= 0 || beam.strobePhase < 0.2;
       const flashIntensity = enabled && state.active && pulseOn
         ? state.dimmer
         : 0;
@@ -377,12 +402,39 @@ export function updateBeams(
       );
       goboGroup.visible = intensity > 0.005 && hasGobo;
       goboGroup.rotation.y = beam.prismRotation;
-      const projectionTexture = beam.goboPrismTextures?.get(beam.goboSlot);
-      if (projectionTexture) {
-        projectionTexture.rotation = -beam.prismRotation;
-      }
     });
   }
+}
+
+function rotateSpotLightProjection(fixture, rotation) {
+  // Three.js n'applique pas Texture.rotation aux maps de SpotLight : le
+  // shader lit directement vSpotLightCoord. Faire rouler la caméra de
+  // projection autour de l'axe lumineux est donc la seule source de vérité
+  // commune à l'image projetée et au volume de gobo.
+  fixture.beamOrientation.updateWorldMatrix(true, false);
+  const worldQuaternion = fixture.beamOrientation.getWorldQuaternion(
+    new THREE.Quaternion(),
+  );
+  fixture.lights.forEach((light) => {
+    light.updateWorldMatrix(true, false);
+    light.target.updateWorldMatrix(true, false);
+    const origin = light.getWorldPosition(new THREE.Vector3());
+    const direction = light.target
+      .getWorldPosition(new THREE.Vector3())
+      .sub(origin)
+      .normalize();
+    const up = new THREE.Vector3(0, 0, 1)
+      .applyQuaternion(worldQuaternion)
+      .projectOnPlane(direction)
+      .normalize();
+    if (up.lengthSq() < 1e-8) {
+      up.set(1, 0, 0).applyQuaternion(worldQuaternion)
+        .projectOnPlane(direction)
+        .normalize();
+    }
+    up.applyAxisAngle(direction, rotation);
+    light.shadow.camera.up.copy(up);
+  });
 }
 
 function updateGoboProjection(beam, goboIndex, prismEnabled) {
@@ -770,6 +822,7 @@ function installDefaultPrismGobo(beam) {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.ClampToEdgeWrapping;
   texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.center.set(0.5, 0.5);
   const geometry = createGoboRayGeometry(image, beam.fixture);
   const prismGeometry = createPrismGoboGeometry(geometry, beam.fixture);
   beam.goboTextures.set(1, texture);

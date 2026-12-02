@@ -44,7 +44,7 @@ class FixturePlacement:
     pan_center: float = 127.0
     pan_max: float = 540.0
     tilt_center: float = 127.0
-    tilt_max: float = 540.0
+    tilt_max: float = 180.0
     pan_limit_min: float = 0.0
     pan_limit_max: float = 255.0
     tilt_limit_min: float = 0.0
@@ -107,8 +107,13 @@ class FixturePlacement:
             raise ValueError("La plage PAN doit être comprise entre 0° et 720°")
         if not 0.0 <= self.tilt_center <= 255.0:
             raise ValueError("Le centre TILT doit être compris entre 0 et 255 DMX")
+        # Keep accepting older profiles produced with the former 540° default.
+        # The current UI limits new TILT ranges to the useful 1°–360° range.
         if not 0.0 < self.tilt_max <= 720.0:
-            raise ValueError("La plage TILT doit être comprise entre 0° et 720°")
+            raise ValueError(
+                "La plage TILT doit être supérieure à 0° "
+                "(valeurs habituelles : 180° ou 270°)"
+            )
         if not 0.0 <= self.pan_limit_min < self.pan_limit_max <= 255.0:
             raise ValueError("Les limites PAN doivent être comprises entre 0 et 255")
         if not 0.0 <= self.tilt_limit_min < self.tilt_limit_max <= 255.0:
@@ -208,15 +213,20 @@ def default_placement_profile() -> PlacementProfile:
             position=Vector3(0.0, 5.0, 0.0),
         )
     )
-    for index, x in enumerate((-2.0, 2.0), start=1):
-        fixtures.append(
-            FixturePlacement(
-                fixture_id=f"strobe-{index}",
-                position=Vector3(x, 4.0, -3.0),
-                beam_angle=120.0,
-                strobe_intensity=50.0,
-            )
+    fixtures.append(
+        FixturePlacement(
+            fixture_id="strobe-1",
+            position=Vector3(-2.0, 4.0, -3.0),
+            beam_angle=120.0,
+            strobe_intensity=50.0,
         )
+    )
+    fixtures.append(
+        FixturePlacement(
+            fixture_id="laser-1",
+            position=Vector3(2.0, 4.0, -3.0),
+        )
+    )
     return PlacementProfile(fixtures=tuple(fixtures))
 
 
@@ -232,12 +242,19 @@ class PlacementProfileStore:
             return default_placement_profile()
         payload = json.loads(self.path.read_text(encoding="utf-8"))
         profile = profile_from_payload(payload)
+        profile = PlacementProfile(
+            fixtures=tuple(
+                fixture
+                for fixture in profile.fixtures
+                if fixture.fixture_id != "strobe-2"
+            )
+        )
         required_ids = {
             "mirrorball-1",
             "bar-5",
             "bar-6",
             "strobe-1",
-            "strobe-2",
+            "laser-1",
         }
         existing_ids = {fixture.fixture_id for fixture in profile.fixtures}
         missing = tuple(
@@ -287,7 +304,7 @@ def _fixture_from_payload(payload: dict[str, Any], version: int) -> FixturePlace
     if mounting is None and version == 1:
         mounting = payload.get("rotation", {})
     pan_center, pan_range = _mechanical_range(payload, "pan", 540.0)
-    tilt_center, tilt_range = _mechanical_range(payload, "tilt", 540.0)
+    tilt_center, tilt_range = _mechanical_range(payload, "tilt", 180.0)
     return FixturePlacement(
         fixture_id=str(payload["fixture_id"]),
         position=_vector(payload.get("position", {})),

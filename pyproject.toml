@@ -14,6 +14,7 @@ dependencies = [
     "fastapi>=0.115",
     "lxml>=5.3",
     "pydantic>=2.10",
+    "qrcode>=8,<9",
     "pyserial>=3.5,<4",
     "typer>=0.15",
     "uvicorn>=0.32",

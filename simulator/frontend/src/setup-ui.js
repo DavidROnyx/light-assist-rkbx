@@ -15,14 +15,22 @@ import {
   validateDmxPatch,
   getDirectControls,
   publishDirectControls,
-} from "./api.js?v=20260802-27";
-import { setupDirectControlUi } from "./direct-control-ui.js?v=20260804-10";
-import { localText } from "./i18n.js?v=20260802-41";
+  getRemoteStatus,
+  getRekordboxPaths,
+  getStorageStatus,
+  migrateStorage,
+} from "./api.js?v=20260815-59";
+import { setupDirectControlUi } from "./direct-control-ui.js?v=20260813-11";
+import { localText } from "./i18n.js?v=20260815-81";
+import { setupFixtureGroupingUi } from "./fixture-grouping-ui.js?v=20260811-2";
 
 export function setupSettingsUi({
   preferences,
   onPrismOptionsChange,
   onMacroDatabasePathChange,
+  loadFixtures,
+  loadGroups,
+  saveGroups,
 }) {
   const trigger = document.querySelector("#setup-open");
   const dialog = document.querySelector("#setup-dialog");
@@ -31,14 +39,23 @@ export function setupSettingsUi({
   const pages = [...dialog.querySelectorAll("[data-setup-page]")];
   const controls = {
     language: document.querySelector("#setup-language"),
-    macroDatabasePath: document.querySelector("#setup-macro-database-path"),
+    rekordboxLightingPath: document.querySelector("#setup-rekordbox-lighting-path"),
+    rekordboxFixtureDatabase: document.querySelector("#setup-rekordbox-fixture-database"),
+    storageRoot: document.querySelector("#setup-storage-root"),
     bpm: document.querySelector("#setup-bpm"),
     speed: document.querySelector("#setup-speed"),
     loop: document.querySelector("#setup-loop"),
     showXmlButton: document.querySelector("#setup-show-xml-button"),
     showDmxButton: document.querySelector("#setup-show-dmx-button"),
+    showOscButton: document.querySelector("#setup-show-osc-button"),
     showDmxDimmerButton: document.querySelector("#setup-show-dmx-dimmer-button"),
+    oscEnabled: document.querySelector("#setup-osc-enabled"),
+    oscIp: document.querySelector("#setup-osc-ip"),
+    oscPort: document.querySelector("#setup-osc-port"),
+    oscState: document.querySelector("#setup-osc-state"),
     showDirectControlPanel: document.querySelector("#setup-show-direct-control-panel"),
+    remoteEnabled: document.querySelector("#setup-remote-enabled"),
+    remoteUrl: document.querySelector("#setup-remote-url"),
     prismIntensity: document.querySelector("#setup-prism-intensity"),
     prismRayStep: document.querySelector("#setup-prism-ray-step"),
     goboRayDiffusion: document.querySelector("#setup-gobo-ray-diffusion"),
@@ -48,6 +65,7 @@ export function setupSettingsUi({
   };
   const dmxUi = setupDmxUi();
   const directControlUi = setupDirectControlUi({ getDirectControls, publishDirectControls });
+  const fixtureGroupingUi = setupFixtureGroupingUi({ loadFixtures, loadGroups, saveGroups });
 
   function activateTab(name) {
     tabs.forEach((tab) => {
@@ -60,11 +78,69 @@ export function setupSettingsUi({
     if (name === "interface") dmxUi.loadInterface();
     if (name === "patching") dmxUi.loadPatching();
     if (name === "direct-control") directControlUi.load();
+    if (name === "fixture-grouping") fixtureGroupingUi.load();
+    if (name === "remote-display") refreshRemoteDisplay();
+    if (name === "general") refreshStorage();
   }
+
+  async function refreshStorage() {
+    const message = document.querySelector("#setup-storage-message");
+    try {
+      const status = await getStorageStatus();
+      controls.storageRoot.value = status.selected_root || status.current_root || "";
+      controls.storageRoot.dataset.currentRoot = status.current_root || "";
+      message.textContent = "";
+    } catch (error) {
+      controls.storageRoot.disabled = true;
+      document.querySelector("#setup-storage-choose").disabled = true;
+      document.querySelector("#setup-storage-open").disabled = true;
+      document.querySelector("#setup-storage-migrate").disabled = true;
+      message.textContent = error.message;
+    }
+  }
+
+  document.querySelector("#setup-storage-choose").addEventListener("click", async () => {
+    const desktopApi = window.pywebview?.api;
+    if (!desktopApi?.choose_save_directory) {
+      document.querySelector("#setup-storage-message").textContent = localText(
+        "Saisissez le chemin du répertoire utilisé par le backend.",
+        "Enter the directory path used by the backend.",
+      );
+      controls.storageRoot.focus();
+      return;
+    }
+    const selected = await desktopApi.choose_save_directory();
+    if (selected) controls.storageRoot.value = selected;
+  });
+  document.querySelector("#setup-storage-open").addEventListener("click", async () => {
+    const desktopApi = window.pywebview?.api;
+    const path = controls.storageRoot.dataset.currentRoot || controls.storageRoot.value.trim();
+    if (desktopApi?.open_directory && path) await desktopApi.open_directory(path);
+  });
+  document.querySelector("#setup-storage-migrate").addEventListener("click", async () => {
+    const message = document.querySelector("#setup-storage-message");
+    const path = controls.storageRoot.value.trim();
+    if (!path) return;
+    if (!window.confirm(localText(
+      "Copier toutes les données vers ce répertoire ? L'ancienne racine sera conservée.",
+      "Copy all data to this directory? The previous root will be kept.",
+    ))) return;
+    try {
+      message.textContent = localText("Copie des données…", "Copying data…");
+      const result = await migrateStorage(path);
+      controls.storageRoot.value = result.selected_root || path;
+      message.textContent = result.restart_required
+        ? localText("Données copiées. Redémarrez l'application pour utiliser la nouvelle racine.", "Data copied. Restart the application to use the new root.")
+        : localText("Ce répertoire est déjà utilisé.", "This directory is already in use.");
+    } catch (error) {
+      message.textContent = error.message;
+    }
+  });
 
   function synchronizeFromApplication() {
     controls.language.value = document.querySelector("#language-select").value;
-    controls.macroDatabasePath.value = preferences.macro_database_path || "";
+    controls.rekordboxLightingPath.value = preferences.rekordbox_lighting_path || "";
+    controls.rekordboxFixtureDatabase.value = preferences.rekordbox_fixture_database_path || "";
     controls.bpm.value = document.querySelector("#bpm").value;
     controls.speed.value = document.querySelector(
       "input[name=speed]:checked",
@@ -72,8 +148,13 @@ export function setupSettingsUi({
     controls.loop.checked = document.querySelector("#loop-enabled").checked;
     controls.showXmlButton.checked = preferences.show_xml_button;
     controls.showDmxButton.checked = preferences.show_dmx_button;
+    controls.showOscButton.checked = preferences.show_osc_button;
     controls.showDmxDimmerButton.checked = preferences.show_dmx_dimmer_button;
     controls.showDirectControlPanel.checked = preferences.show_direct_control_panel;
+    controls.remoteEnabled.checked = preferences.remote_display_enabled;
+    controls.oscEnabled.checked = preferences.osc_enabled;
+    controls.oscIp.value = preferences.osc_listen_ip;
+    controls.oscPort.value = String(preferences.osc_listen_port);
     controls.prismIntensity.value = String(preferences.prism_intensity);
     controls.prismRayStep.value = String(preferences.prism_ray_step);
     controls.goboRayDiffusion.value = String(preferences.gobo_ray_diffusion);
@@ -93,6 +174,11 @@ export function setupSettingsUi({
     synchronizeFromApplication();
     activateTab("general");
     dialog.showModal();
+    if (!preferences.macro_database_path
+      || !controls.rekordboxLightingPath.value
+      || !controls.rekordboxFixtureDatabase.value) {
+      detectRekordboxPaths();
+    }
   });
   close.addEventListener("click", () => dialog.close());
   dialog.addEventListener("click", (event) => {
@@ -104,27 +190,48 @@ export function setupSettingsUi({
   controls.language.addEventListener("change", () => {
     updateControl("#language-select", controls.language.value);
   });
-  controls.macroDatabasePath.addEventListener("change", () => {
-    onMacroDatabasePathChange(controls.macroDatabasePath.value.trim());
-  });
-  document.querySelector("#setup-macro-database-browse").addEventListener(
-    "click",
-    async () => {
-      const desktopApi = window.pywebview?.api;
-      const selected = desktopApi?.choose_macro_source
-        ? await desktopApi.choose_macro_source("database")
-        : window.prompt(
-          localText(
-            "Chemin complet du fichier macro.db3",
-            "Full path to the macro.db3 file",
-          ),
-          controls.macroDatabasePath.value,
-        );
-      if (!selected) return;
-      controls.macroDatabasePath.value = selected;
-      onMacroDatabasePathChange(selected);
-    },
-  );
+  const updateRekordboxPaths = () => {
+    preferences.rekordbox_lighting_path = controls.rekordboxLightingPath.value.trim();
+    preferences.rekordbox_fixture_database_path = controls.rekordboxFixtureDatabase.value.trim();
+    persistPathPreferences();
+  };
+  function persistPathPreferences() {
+    window.dispatchEvent(new CustomEvent("displaypreferenceschange", { detail: preferences }));
+  }
+  [controls.rekordboxLightingPath, controls.rekordboxFixtureDatabase]
+    .forEach((control) => control.addEventListener("change", updateRekordboxPaths));
+  async function detectRekordboxPaths() {
+    const message = document.querySelector("#setup-rekordbox-path-message");
+    try {
+      const paths = await getRekordboxPaths();
+      controls.rekordboxLightingPath.value = paths.lighting_directory || "";
+      controls.rekordboxFixtureDatabase.value = paths.fixture_database || "";
+      Object.assign(preferences, {
+        macro_database_path: paths.macro_database || "",
+        rekordbox_lighting_path: controls.rekordboxLightingPath.value,
+        rekordbox_fixture_database_path: controls.rekordboxFixtureDatabase.value,
+      });
+      onMacroDatabasePathChange(preferences.macro_database_path);
+      persistPathPreferences();
+      document.querySelector("#setup-rekordbox-path-status").innerHTML = [
+        [localText("Système", "System"), paths.platform],
+        ["macro.db3", paths.macro_database],
+        ["user.db3", paths.user_database],
+        [localText("Fixtures", "Fixtures"), paths.fixture_database],
+        [localText("Installation", "Installation"), paths.installation_directory],
+      ].filter(([, value]) => value).map(([label, value]) =>
+        `<div><dt>${label}</dt><dd></dd></div>`).join("");
+      [...document.querySelectorAll("#setup-rekordbox-path-status dd")]
+        .forEach((node, index) => { node.textContent = [
+          paths.platform, paths.macro_database, paths.user_database,
+          paths.fixture_database, paths.installation_directory,
+        ].filter(Boolean)[index]; });
+      message.textContent = paths.complete
+        ? localText("Configuration Rekordbox complète.", "Rekordbox configuration complete.", "Configuración de Rekordbox completa.")
+        : localText("Détection partielle : vérifiez les chemins manquants.", "Partial detection: check the missing paths.", "Detección parcial: compruebe las rutas que faltan.");
+    } catch (error) { message.textContent = error.message; }
+  }
+  document.querySelector("#setup-rekordbox-detect").addEventListener("click", detectRekordboxPaths);
   controls.bpm.addEventListener("change", () => {
     updateControl("#bpm", controls.bpm.value);
   });
@@ -138,11 +245,47 @@ export function setupSettingsUi({
   controls.loop.addEventListener("change", () => {
     updateControl("#loop-enabled", controls.loop.checked, "checked");
   });
-  [controls.showXmlButton, controls.showDmxButton, controls.showDmxDimmerButton,
+  const updateOsc = () => {
+    Object.assign(preferences, { osc_enabled: controls.oscEnabled.checked, osc_listen_ip: controls.oscIp.value.trim() || "127.0.0.1", osc_listen_port: Number(controls.oscPort.value) || 4460 });
+    updateSwitchOutputs();
+    window.dispatchEvent(new CustomEvent("oscpreferenceschange", { detail: preferences }));
+  };
+  [controls.oscEnabled, controls.oscIp, controls.oscPort].forEach((control) => control.addEventListener("change", updateOsc));
+  async function refreshRemoteDisplay() {
+    try {
+      const status = await getRemoteStatus();
+      controls.remoteUrl.value = status.url;
+      const qr = document.querySelector("#setup-remote-qrcode");
+      qr.src = `/api/remote/qrcode?v=${Date.now()}`;
+      qr.hidden = !preferences.remote_display_enabled;
+      document.querySelector("#setup-remote-state").textContent = preferences.remote_display_enabled
+        ? localText("Prêt sur le réseau local", "Ready on the local network", "Lista en la red local")
+        : localText("Affichage distant désactivé", "Remote display disabled", "Pantalla remota desactivada");
+    } catch (error) {
+      document.querySelector("#setup-remote-state").textContent = error.message;
+    }
+  }
+  controls.remoteEnabled.addEventListener("change", () => {
+    preferences.remote_display_enabled = controls.remoteEnabled.checked;
+    updateSwitchOutputs();
+    window.dispatchEvent(new CustomEvent("displaypreferenceschange", { detail: preferences }));
+    window.setTimeout(refreshRemoteDisplay, 150);
+  });
+  document.querySelector("#setup-remote-open").addEventListener("click", () => {
+    if (controls.remoteUrl.value) window.open(controls.remoteUrl.value, "_blank", "noopener");
+  });
+  document.querySelector("#setup-remote-copy").addEventListener("click", async () => {
+    await navigator.clipboard.writeText(controls.remoteUrl.value);
+    document.querySelector("#setup-remote-state").textContent = localText(
+      "Adresse copiée", "Address copied", "Dirección copiada",
+    );
+  });
+  [controls.showXmlButton, controls.showDmxButton, controls.showOscButton, controls.showDmxDimmerButton,
     controls.showDirectControlPanel].forEach((control) => control.addEventListener("change", () => {
     Object.assign(preferences, {
       show_xml_button: controls.showXmlButton.checked,
       show_dmx_button: controls.showDmxButton.checked,
+      show_osc_button: controls.showOscButton.checked,
       show_dmx_dimmer_button: controls.showDmxDimmerButton.checked,
       show_direct_control_panel: controls.showDirectControlPanel.checked,
     });
@@ -169,11 +312,15 @@ export function setupSettingsUi({
   ].forEach((control) => control.addEventListener("change", updatePrismOptions));
 
   function updateSwitchOutputs() {
-    [controls.linkRotateWithPrism, controls.forcePrismForMh].forEach((control) => {
+    [controls.linkRotateWithPrism, controls.forcePrismForMh, controls.oscEnabled, controls.remoteEnabled].forEach((control) => {
       control.closest(".edit-switch").querySelector("output").textContent =
         control.checked ? "ON" : "OFF";
     });
+    controls.oscState.textContent = controls.oscEnabled.checked
+      ? localText("Activé", "Enabled")
+      : localText("Désactivé", "Disabled");
   }
+  window.addEventListener("languagechange", updateSwitchOutputs);
 }
 
 function setupDmxUi() {
@@ -281,6 +428,7 @@ function setupDmxUi() {
         "Configuration enregistrée.",
         "Configuration saved.",
       );
+      window.dispatchEvent(new Event("dmxconfigurationchange"));
     } catch (error) {
       interfaceMessage.textContent = error.message;
     }

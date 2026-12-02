@@ -12,6 +12,8 @@ export function setupPlacementUi({
   onSaveProfile,
   onAddTruss,
   onRemoveTruss,
+  onAddDjStand,
+  onRemoveDjStand,
   onMovementPreview,
   onMovementPreviewEnd,
   onBeginAction,
@@ -33,6 +35,7 @@ export function setupPlacementUi({
   const beamProperties = panel.querySelector(".beam-properties");
   const prismProperties = [...panel.querySelectorAll(".prism-property")];
   const removeTruss = document.querySelector("#truss-remove");
+  const removeDjStand = document.querySelector("#dj-stand-remove");
   const rotationWarning = document.querySelector("#rotation-warning");
   let selected;
   let activeMode = "translate";
@@ -109,8 +112,10 @@ export function setupPlacementUi({
     mirrorballParameters.hidden = type !== "mirrorball";
     strobeParameters.hidden = type !== "strobe";
     const isTruss = type === "truss";
-    const hasBeam = !isTruss && type !== "strobe";
+    const isDjStand = type === "dj_stand";
+    const hasBeam = !isTruss && !isDjStand && type !== "strobe";
     removeTruss.hidden = !isTruss;
+    removeDjStand.hidden = !isDjStand;
     trussParameters.hidden = !isTruss;
     beamProperties.hidden = !hasBeam;
     panTiltLimits.setPlacement(type === "moving_head" ? selected : undefined);
@@ -274,12 +279,32 @@ export function setupPlacementUi({
       status.textContent = error.message;
     }
   });
+  document.querySelector("#dj-stand-add").addEventListener("click", async () => {
+    try {
+      const { profile, fixtureId } = await onAddDjStand();
+      replacePlacements(profile.fixtures);
+      selectFixture(fixtureId);
+      status.textContent = t("placementSaved");
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
   removeTruss.addEventListener("click", async () => {
     if (!selected?.fixture_id.startsWith("truss-")) return;
     try {
       const profile = await onRemoveTruss(selected.fixture_id);
       replacePlacements(profile.fixtures);
       status.textContent = t("trussRemoved");
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
+  removeDjStand.addEventListener("click", async () => {
+    if (!selected?.fixture_id.startsWith("dj-stand-")) return;
+    try {
+      const profile = await onRemoveDjStand(selected.fixture_id);
+      replacePlacements(profile.fixtures);
+      status.textContent = t("djStandRemoved");
     } catch (error) {
       status.textContent = error.message;
     }
@@ -336,10 +361,22 @@ export function setupPlacementUi({
     if (placements.length) selectFixture(placements[0].fixture_id);
   }
 
+  function updatePlacement(nextPlacement) {
+    const index = placements.findIndex((item) => item.fixture_id === nextPlacement.fixture_id);
+    if (index < 0) return;
+    placements[index] = nextPlacement;
+    if (selected?.fixture_id === nextPlacement.fixture_id) {
+      selected = nextPlacement;
+      refreshFields();
+      panTiltLimits.setPlacement(selected);
+    }
+  }
+
   return {
     selectFixture,
     refreshFields,
     replacePlacements,
+    updatePlacement,
     updateMovementPosition: (fixtureId, pan, tilt) => {
       if (selected?.fixture_id === fixtureId) {
         panTiltLimits.setCurrentPosition(pan, tilt);

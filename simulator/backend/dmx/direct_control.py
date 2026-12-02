@@ -72,13 +72,20 @@ def _assignment_targets(
 class DirectControlService:
     """Expose le patch et les boutons 1..9 sans masquer les valeurs DMX brutes."""
 
-    def __init__(self, lighting_directory: Path) -> None:
+    def __init__(
+        self,
+        lighting_directory: Path,
+        fixture_database: Path | None = None,
+        macro_database: Path | None = None,
+    ) -> None:
         self.root = lighting_directory.expanduser().resolve()
+        self.fixture_database = fixture_database
+        self.macro_database = macro_database
 
     def load(self) -> dict[str, Any]:
         user = self.root / "user.db3"
-        master = self.root / "master.db3"
-        macro = self.root / "macro.db3"
+        master = self.fixture_database or self.root / "master.db3"
+        macro = self.macro_database or self.root / "macro.db3"
         with self._open(user, readonly=True) as connection:
             connection.execute(
                 "ATTACH DATABASE ? AS masterdb", (f"file:{master}?mode=ro",)

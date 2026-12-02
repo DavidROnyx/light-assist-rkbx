@@ -180,10 +180,10 @@ export function setupGroupEditor({
       );
     } catch (error) {
       publish.disabled = false;
-      message.textContent = localText(
-        error.message,
-        "Unable to save assignments to Rekordbox.",
-      );
+      message.textContent = `${localText(
+        "Impossible d’enregistrer les affectations dans Rekordbox",
+        "Unable to save assignments to Rekordbox",
+      )}: ${error.message}`;
     }
   }
 

@@ -1,7 +1,8 @@
-import { connectDmx, createMovementPreset, disconnectDmx, exportToRekordbox, getAbout, getColourPalettes, getDebugFixtures, getDirectControls, getDmxDimmers, getDmxGobos, getDmxStatus, getDmxUniverses, getFixtureXml, getFrame, getMacroEditorDocument, getMacroGroups, getPlacements, getPreferences, getRekordboxMacroAssignments, getSceneGroupColours, getSceneSourceStatus, getVisualRig, listScenes, loadDefaultRekordboxDatabase, loadPlacements, loadScene, publishRekordboxMacroAssignments, removeSceneGroup, removeSceneMacro, renameSceneGroup, replaceSceneGroupColour, saveAllXmlFiles, saveAllXmlFilesAs, saveColourPalettes, saveDmxDimmers, saveMacroEditorDocument, saveMacroGroups, savePlacement, savePreferences, setSceneSource, toggleDirectControl, uploadSceneDatabase, uploadSceneXmlFiles } from "./api.js?v=20260807-44";
+import { connectDmx, createMovementPreset, disconnectDmx, exportToRekordbox, getAbout, getColourPalettes, getDebugFixtures, getDirectControls, getDmxDimmers, getDmxGobos, getDmxStatus, getDmxUniverses, getFixtureXml, getFrame, getMacroEditorDocument, getMacroGroups, getOscStatus, getPlacements, getPreferences, getRekordboxMacroAssignments, getSceneGroupColours, getSceneSourceStatus, getVisualRig, listScenes, loadDefaultRekordboxDatabase, loadPlacements, loadScene, publishRekordboxMacroAssignments, removeSceneGroup, removeSceneMacro, renameSceneGroup, replaceSceneGroupColour, saveAllXmlFiles, saveAllXmlFilesAs, saveColourPalettes, saveDmxDimmers, saveMacroEditorDocument, saveMacroGroups, savePlacement, savePreferences, setSceneSource, stopMovingHeadTest, toggleDirectControl, updateMovingHeadTest, uploadSceneDatabase, uploadSceneXmlFiles } from "./api.js?v=20261202-1";
 import { setupAboutUi } from "./about-ui.js?v=20260727-4";
 import { createPlayback } from "./playback.js?v=20260726-3";
 import { setupDmxMonitor } from "./dmx-monitor.js?v=20260730-16";
+import { setupOscMonitor } from "./osc-monitor.js?v=20261202-1";
 import { setupDmxDimmer } from "./dmx-dimmer.js?v=20260727-3";
 import { setupColorAdjust } from "./color-adjust.js?v=20260730-7";
 import { currentLanguage, localText, setupI18n, t } from "./i18n.js?v=20260807-49";
@@ -11,6 +12,14 @@ import { setupSettingsUi } from "./setup-ui.js?v=20260804-41";
 import { setupGroupEditor } from "./group-editor.js?v=20260730-6";
 import { applyDirectControlVisual, setupDirectControlLive } from "./direct-control-live.js?v=20260807-12";
 import { setupMacroEditor } from "./macro-editor.js?v=20260807-31";
+import { setupFullscreenUi } from "./fullscreen-ui.js?v=20261202-1";
+import { setupMovementTestUi } from "./movement-test-ui.js?v=20261202-1";
+
+const detached3dMode = new URLSearchParams(window.location.search).get("detached3d") === "1";
+if (detached3dMode) document.body.classList.add("detached-3d-mode");
+const detached3dChannel = typeof BroadcastChannel === "function"
+  ? new BroadcastChannel("rblg-detached-3d")
+  : null;
 
 let stage;
 let fixtures = new Map();
@@ -40,7 +49,9 @@ let visualDefinitions = [];
 let projectFrame = (frame) => frame;
 let currentStatus;
 let movementReadout;
-let macroIsolation = { enabled: false, fixtureId: undefined, editorOpen: false };
+let movementTestPreview;
+let applyFixturePlacement = () => {};
+let macroIsolation = { enabled: false, fixtureIds: [], editorOpen: false };
 let availableScenes = [];
 let activeGroupScenes = [];
 let activeScenePath;
@@ -63,6 +74,11 @@ const defaultPreferences = {
   show_dmx_button: true,
   show_dmx_dimmer_button: true,
   show_direct_control_panel: false,
+  remote_display_enabled: false,
+  show_osc_button: true,
+  osc_enabled: false,
+  osc_listen_ip: "127.0.0.1",
+  osc_listen_port: 4460,
   macro_database_path: "",
 };
 const storedPreferences = {
@@ -70,6 +86,8 @@ const storedPreferences = {
   ...await getPreferences().catch(() => ({})),
 };
 setupI18n(storedPreferences.language);
+if (detached3dMode) document.title = localText("Vue 3D", "3D view");
+setupFullscreenUi();
 setupAboutUi({ loadAbout: getAbout });
 setupColorAdjust({
   loadGroupColours: getSceneGroupColours,
@@ -84,11 +102,37 @@ setupDmxMonitor({
   connect: connectDmx,
   disconnect: disconnectDmx,
 });
+setupOscMonitor({
+  loadStatus: getOscStatus,
+  isEnabled: () => Boolean(storedPreferences.osc_enabled),
+});
 setupDmxDimmer({
   loadLevels: getDmxDimmers,
   saveLevels: saveDmxDimmers,
 });
 const directControlLive = setupDirectControlLive({ load: getDirectControls, toggle: toggleDirectControl });
+setupMovementTestUi({
+  loadRig: getVisualRig,
+  savePlacement: async (placement) => {
+    const saved = await savePlacement(placement);
+    placementUi?.updatePlacement(saved);
+    return saved;
+  },
+  sendTest: updateMovingHeadTest,
+  stopTest: stopMovingHeadTest,
+  onPlacementPreview: (placement) => {
+    applyFixturePlacement(fixtures.get(placement.fixture_id), placement);
+    if (sourceFrame) renderVisualFrame();
+  },
+  onTestPreview: (preview) => {
+    movementTestPreview = preview;
+    if (sourceFrame) renderVisualFrame();
+  },
+  onTestEnd: () => {
+    movementTestPreview = undefined;
+    if (sourceFrame) renderVisualFrame();
+  },
+});
 setupGroupEditor({
   loadAssignments: getRekordboxMacroAssignments,
   publishAssignments: publishRekordboxMacroAssignments,
@@ -99,7 +143,7 @@ setupMacroEditor({
   loadDocument: getMacroEditorDocument,
   saveDocument: saveMacroEditorDocument,
   loadGroups: getMacroGroups,
-  saveGroups: saveMacroGroups,
+  loadPlacements: getPlacements,
   createMovementPreset,
   loadPalette: getColourPalettes,
   loadMacroPalette: async () => {
@@ -126,10 +170,11 @@ setupMacroEditor({
 
 function applyMacroIsolation() {
   const isolate = macroIsolation.enabled && macroIsolation.editorOpen;
+  const isolatedIds = new Set(macroIsolation.fixtureIds || []);
   fixtures.forEach((fixture, fixtureId) => {
     const normallyVisible = !fixture.placement?.hidden;
-    const isEditedFixture = fixtureId === macroIsolation.fixtureId
-      || fixture.definition?.source_fixture_id === macroIsolation.fixtureId;
+    const logicalId = fixture.definition?.source_fixture_id;
+    const isEditedFixture = isolatedIds.has(fixtureId) || isolatedIds.has(logicalId);
     fixture.root.visible = isolate && fixture.type !== "truss"
       ? isEditedFixture
       : normallyVisible;
@@ -162,6 +207,11 @@ const persistPreferences = () => {
     show_dmx_button: storedPreferences.show_dmx_button,
     show_dmx_dimmer_button: storedPreferences.show_dmx_dimmer_button,
     show_direct_control_panel: storedPreferences.show_direct_control_panel,
+    remote_display_enabled: storedPreferences.remote_display_enabled,
+    show_osc_button: storedPreferences.show_osc_button,
+    osc_enabled: storedPreferences.osc_enabled,
+    osc_listen_ip: storedPreferences.osc_listen_ip,
+    osc_listen_port: storedPreferences.osc_listen_port,
   }).catch(() => {});
 };
 const applyPrismOptions = () => {
@@ -175,6 +225,9 @@ const applyPrismOptions = () => {
 };
 setupSettingsUi({
   preferences: storedPreferences,
+  loadFixtures: getDebugFixtures,
+  loadGroups: getMacroGroups,
+  saveGroups: saveMacroGroups,
   onPrismOptionsChange: (options) => {
     Object.assign(storedPreferences, options);
     applyPrismOptions();
@@ -186,22 +239,28 @@ setupSettingsUi({
   },
 });
 window.addEventListener("languagechange", persistPreferences);
+window.addEventListener("oscpreferenceschange", (event) => {
+  Object.assign(storedPreferences, event.detail);
+  persistPreferences();
+  applyDisplayPreferences();
+});
+window.addEventListener("displaypreferenceschange", (event) => {
+  Object.assign(storedPreferences, event.detail);
+  applyDisplayPreferences();
+  persistPreferences();
+});
 ui.bpm.addEventListener("change", persistPreferences);
 ui.loop.addEventListener("change", persistPreferences);
 function applyDisplayPreferences() {
   document.querySelector("#debug-toggle").hidden = !storedPreferences.show_xml_button;
-  const dmxMonitorButton = document.querySelector("#dmx-monitor-toggle");
-  const dmxDimmerButton = document.querySelector("#dmx-dimmer-open");
-  dmxMonitorButton.hidden = !storedPreferences.show_dmx_button;
-  dmxDimmerButton.hidden = !storedPreferences.show_dmx_dimmer_button;
-  dmxMonitorButton.dataset.displayHidden = String(!storedPreferences.show_dmx_button);
-  dmxDimmerButton.dataset.displayHidden = String(!storedPreferences.show_dmx_dimmer_button);
+  document.querySelector("#dmx-monitor-toggle").hidden = !storedPreferences.show_dmx_button;
+  document.querySelector("#dmx-dimmer-open").hidden = !storedPreferences.show_dmx_dimmer_button;
+  const oscButton = document.querySelector("#osc-monitor-toggle");
+  if (oscButton) oscButton.hidden = !storedPreferences.show_osc_button;
   directControlLive.setVisible(storedPreferences.show_direct_control_panel);
+  const disabledMessage = document.querySelector("#local-viewport-disabled");
+  if (disabledMessage) disabledMessage.hidden = !storedPreferences.remote_display_enabled;
 }
-window.addEventListener("displaypreferenceschange", (event) => {
-  Object.assign(storedPreferences, event.detail);
-  applyDisplayPreferences(); persistPreferences();
-});
 applyDisplayPreferences();
 const wallsEnabled = document.querySelector("#walls-enabled");
 const wallsState = document.querySelector("#walls-state");
@@ -226,17 +285,27 @@ window.addEventListener("directcontrolchange", (event) => {
   } else {
     directVisualControls.delete(detail.button_num);
   }
-  if (sourceFrame) renderFrame(applyDirectControlVisual(sourceFrame, directVisualControls));
+  if (sourceFrame) {
+    const controlled = applyDirectControlVisual(sourceFrame, directVisualControls);
+    renderFrame(applyMovingHeadTestVisual(controlled));
+  }
 });
 window.addEventListener("directcontrolsupdated", () => {
   directVisualControls.clear();
-  if (sourceFrame) renderFrame(sourceFrame);
+  if (sourceFrame) renderFrame(applyMovingHeadTestVisual(sourceFrame));
 });
 document.querySelectorAll("input[name=speed]").forEach((input) => {
   input.addEventListener("change", persistPreferences);
 });
 setupSourcePicker();
 setupApplicationMenu();
+document.querySelector("#detach-3d-open")?.addEventListener("click", async () => {
+  if (window.pywebview?.api?.open_detached_3d) {
+    await window.pywebview.api.open_detached_3d();
+    return;
+  }
+  window.open("/?detached3d=1", "_blank", "noopener");
+});
 document.querySelector("#remove-macro").addEventListener("click", removeCurrentMacro);
 const setStatus = (key, variables = {}) => {
   currentStatus = { key, variables };
@@ -249,15 +318,24 @@ const playback = createPlayback({ getBpm: () => Number(ui.bpm.value), onFrame: a
 
 async function initialiseRenderer() {
   const [{ createStage }, fixtureModule, beamModule, placement2dModule, debugModule, rig, goboLibraries] = await Promise.all([
-    import("./scene.js?v=20260806-13"),
-    import("./fixtures.js?v=20260804-30"),
-    import("./beams.js?v=20260806-66"),
-    import("./placement-2d.js?v=20260806-10"),
+    import("./scene.js?v=20261202-1"),
+    import("./fixtures.js?v=20261202-1"),
+    import("./beams.js?v=20261202-1"),
+    import("./placement-2d.js?v=20261202-1"),
     import("./debug-ui.js?v=20260730-17"),
     getVisualRig(),
     getDmxGobos(),
   ]);
   stage = createStage(document.querySelector("#viewport"));
+  stage.onCameraAnimationChange((active) => {
+    ui.cameraAnimate?.setAttribute("aria-pressed", String(active));
+    if (ui.cameraAnimate) {
+      ui.cameraAnimate.title = active
+        ? t("Arrêter l’animation caméra")
+        : t("Animer la caméra");
+    }
+  });
+  ui.cameraAnimate?.addEventListener("click", () => stage.toggleCameraAnimation());
   stage.setWallsVisible(storedPreferences.walls);
   const profile = rig.placements;
   visualDefinitions = rig.fixtures;
@@ -276,6 +354,7 @@ async function initialiseRenderer() {
   );
   setWallBeamClipping(storedPreferences.walls);
   updateFixtures = fixtureModule.updateFixtures;
+  applyFixturePlacement = fixtureModule.applyPlacement;
   updateFixtureMechanics = fixtureModule.updateFixtureMechanics;
   updateFixtureEditMode = fixtureModule.updateFixtureEditMode;
   updateBeams = beamModule.updateBeams;
@@ -931,7 +1010,25 @@ function applyFrame(frame) {
   logicalSourceFrame = frame;
   window.dispatchEvent(new CustomEvent("playbackframe", { detail: frame }));
   sourceFrame = projectFrame(logicalSourceFrame);
-  renderFrame(applyDirectControlVisual(sourceFrame, directVisualControls));
+  const controlled = applyDirectControlVisual(sourceFrame, directVisualControls);
+  renderFrame(applyMovingHeadTestVisual(controlled));
+}
+function applyMovingHeadTestVisual(frame) {
+  if (!movementTestPreview) return frame;
+  return {
+    ...frame,
+    fixtures: frame.fixtures.map((fixture) => fixture.fixture_id === movementTestPreview.fixtureId
+      ? {
+        ...fixture,
+        dimmer: 1,
+        colour_rgb: [255, 255, 255],
+        pan: movementTestPreview.pan,
+        tilt: movementTestPreview.tilt,
+        strobe_hz: 0,
+        active: true,
+      }
+      : fixture),
+  };
 }
 function renderFrame(frame) {
   currentFrame = frame;

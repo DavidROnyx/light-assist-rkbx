@@ -6,12 +6,23 @@ const API = `${window.location.protocol}//${window.location.host}/api`;
 
 async function request(path, options = {}) {
   const response = await fetch(`${API}${path}`, options);
+  const contentType = response.headers.get("content-type") || "";
+  let payload = null;
+  if (response.status !== 204) {
+    if (contentType.includes("application/json")) {
+      payload = await response.json();
+    } else {
+      payload = await response.text();
+    }
+  }
   if (!response.ok) {
-    const error = new Error((await response.json()).detail || response.statusText);
+    const detail =
+      payload && typeof payload === "object" ? payload.detail : payload;
+    const error = new Error(detail || response.statusText);
     error.status = response.status;
     throw error;
   }
-  return response.json();
+  return payload;
 }
 
 export const listScenes = () => request("/scenes");
@@ -32,9 +43,14 @@ export const setSceneSource = (path) => request("/scenes/source", { method: "POS
 export const uploadSceneDatabase = (file) => request("/scenes/source/database", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
 export const loadDefaultRekordboxDatabase = () => request("/scenes/source/rekordbox", { method: "POST" });
 export const uploadSceneXmlFiles = (files) => request("/scenes/source/xml", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ files }) });
-export const getAbout = () => request("/about");
+export const getAbout = () => request("/about", { cache: "no-store" });
 export const getPreferences = () => request("/preferences");
+export const getStorageStatus = () => request("/storage");
+export const migrateStorage = (path) => request("/storage/migrate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
 export const savePreferences = (preferences) => request("/preferences", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(preferences) });
+export const getOscStatus = () => request("/osc/status");
+export const getRemoteStatus = () => request("/remote/status");
+export const getRekordboxPaths = () => request("/rekordbox/paths");
 export const loadScene = (path) => request("/scenes/load", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
 export const getDebugFixtures = () => request("/scenes/debug");
 export const getFixtureXml = (fixtureId) => request(`/scenes/debug/${encodeURIComponent(fixtureId)}`);
@@ -55,6 +71,8 @@ export const connectDmx = () => request("/dmx/connect", { method: "POST" });
 export const testDmxConnection = (configuration) => request("/dmx/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(configuration) });
 export const disconnectDmx = () => request("/dmx/disconnect", { method: "POST" });
 export const blackoutDmx = () => request("/dmx/blackout", { method: "POST" });
+export const updateMovingHeadTest = (payload) => request("/dmx/moving-head-test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+export const stopMovingHeadTest = () => request("/dmx/moving-head-test", { method: "DELETE" });
 export const getDmxUniverses = () => request("/dmx/universes");
 export const getDmxInterface = () => request("/dmx/interfaces");
 export const listOpenDmxUsbDevices = () => request("/dmx/usb/devices");

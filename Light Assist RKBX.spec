@@ -5,6 +5,7 @@ datas = [
     ("simulator/frontend", "simulator/frontend"),
     ("images", "images"),
     ("Gobos", "Gobos"),
+    ("3D models", "3D models"),
 ]
 binaries = []
 hiddenimports = []

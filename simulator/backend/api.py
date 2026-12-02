@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import io
 import json
 import re
 import shutil
+import socket
 import sqlite3
 import tempfile
 import xml.etree.ElementTree as ET
@@ -24,7 +26,7 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from rblg.macro_database import MacroAssignmentUpdate, MacroDatabaseService
 from simulator.backend.dmx.direct_control import (
@@ -68,6 +70,7 @@ from simulator.backend.macro_editor import (
     convert_movement_preset,
 )
 from simulator.backend.macro_scanner import scan_macros
+from simulator.backend.osc_receiver import OscReceiver
 from simulator.backend.placement import (
     FixturePlacement,
     PlacementProfileStore,
@@ -76,11 +79,20 @@ from simulator.backend.placement import (
     profile_from_payload,
 )
 from simulator.backend.playback_engine import PlaybackEngine
+from simulator.backend.rekordbox_fixtures import (
+    LogicalChannel,
+    rekordbox_fixture,
+    rekordbox_fixture_catalog,
+)
+from simulator.backend.rekordbox_paths import detect_rekordbox_paths
 from simulator.backend.scene_adapter import AdaptedScene, SceneAdapter
 from simulator.backend.schemas import (
     ApplicationPreferences,
     FixturePlacementPayload,
+    FixtureState,
+    FixtureType,
     LoadSceneRequest,
+    MovingHeadTestRequest,
     OrientationTargetPayload,
     PlacementProfilePayload,
     PlaybackState,
@@ -105,9 +117,6 @@ DMX_DIMMER_GROUPS = ("general", "mh", "par", "bar", "strobe", "mirrorball")
 GROUP_ALIASES_FILE = ".rblg-groups.json"
 DEFAULT_COLOUR_PALETTE = (
     "#FFFFFF",
-    "#D9D9D9",
-    "#A0A0A0",
-    "#606060",
     "#FF001F",
     "#FF1744",
     "#FF4500",
@@ -147,6 +156,7 @@ class SimulatorService:
     adapter: SceneAdapter
     placement_store: PlacementProfileStore
     preferences_path: Path | None = None
+    colour_palettes_path: Path | None = None
     dmx_interface_store: DmxInterfaceStore | None = None
     patch_service: PatchService | None = None
     fixture_profiles: FixtureProfileRepository | None = None
@@ -165,6 +175,56 @@ class SimulatorService:
     )
     temporary_sources: list[tempfile.TemporaryDirectory[str]] | None = None
     direct_control_active: set[int] = field(default_factory=set)
+    moving_head_test: tuple[str, FixtureState] | None = None
+    osc_receiver: OscReceiver = field(default_factory=OscReceiver)
+    osc_transport: dict[str, object] = field(default_factory=dict)
+    latest_frame: SceneFrame | None = None
+
+    def configure_osc(self, preferences: ApplicationPreferences | None = None) -> None:
+        preferences = preferences or self.preferences()
+        self.osc_receiver.on_message = self._receive_osc
+        if preferences.osc_enabled:
+            self.osc_receiver.start(
+                preferences.osc_listen_ip, preferences.osc_listen_port
+            )
+        else:
+            self.osc_receiver.stop()
+
+    def _receive_osc(self, address: str, values: list[object]) -> None:
+        if not values or not address.startswith("/master/"):
+            return
+        value = values[0]
+        if address == "/master/bpm/current" and isinstance(value, (int, float)):
+            self.osc_transport["bpm"] = float(value)
+        elif address == "/master/time" and isinstance(value, (int, float)):
+            self.osc_transport["time_seconds"] = float(value)
+        elif address.startswith("/master/beat/subdiv/") and isinstance(
+            value, (int, float)
+        ):
+            subdivision = address.rsplit("/", 1)[-1]
+            if subdivision in {"4", "4.0"}:
+                next_phase = float(value)
+                previous_phase = self.osc_transport.get("subdiv_4")
+                if previous_phase is not None and abs(
+                    next_phase - float(previous_phase)
+                ) > 0.000001:
+                    self.osc_transport["subdiv_4_changed_at"] = monotonic()
+                self.osc_transport["subdiv_4"] = next_phase
+        elif address == "/master/phrase/current" and isinstance(
+            value, (int, float, str)
+        ):
+            self.osc_transport["phrase"] = value
+        self.osc_transport["updated_at"] = monotonic()
+
+    def osc_status(self) -> dict[str, object]:
+        status = self.osc_receiver.status()
+        transport = dict(self.osc_transport)
+        changed_at = transport.pop("subdiv_4_changed_at", None)
+        transport["playing"] = bool(
+            changed_at is not None and monotonic() - float(changed_at) < 0.6
+        )
+        status["transport"] = transport
+        return status
 
     def set_source(self, path: Path) -> list[SceneReference]:
         """Configure un dossier XML ou exporte une base Rekordbox temporairement."""
@@ -326,29 +386,33 @@ class SimulatorService:
         return result
 
     def editor_groups(self) -> tuple[FixtureGroup, ...]:
-        """Charge les huit groupes de fixtures de la macro active."""
+        """Charge les seize groupes de fixtures de la macro active."""
 
         if self.adapted_scene is None:
             raise ValueError("Aucune macro chargée")
         return FixtureGroupStore(
             self.scene_root / ".rblg-compositions.json"
-        ).load(self.adapted_scene.source_path.name)
+        ).load_shared()
 
     def save_editor_groups(
         self, groups: tuple[FixtureGroup, ...]
     ) -> tuple[FixtureGroup, ...]:
-        """Persiste immédiatement les huit groupes de fixtures."""
+        """Persiste immédiatement les seize groupes de fixtures."""
 
         if self.adapted_scene is None:
             raise ValueError("Aucune macro chargée")
         known = {
             item.definition.fixture_id for item in self.adapted_scene.fixture_scenes
         }
-        if any(fixture_id not in known for group in groups for fixture_id in group.fixture_ids):
+        if any(
+            fixture_id not in known
+            for group in groups
+            for fixture_id in group.fixture_ids
+        ):
             raise ValueError("Un groupe contient une fixture inconnue")
         store = FixtureGroupStore(self.scene_root / ".rblg-compositions.json")
-        store.save(self.adapted_scene.source_path.name, groups)
-        return store.load(self.adapted_scene.source_path.name)
+        store.save_shared(groups)
+        return store.load_shared()
 
     def _editor_fixture(self, fixture_id: str):
         if self.adapted_scene is None:
@@ -493,17 +557,18 @@ class SimulatorService:
         if not references:
             raise ValueError(f"Le groupe « {group_key} » est introuvable")
 
-        category_names = {
-            "moving_head": "MH",
-            "par": "PAR",
-            "bar": "BAR",
-            "mirrorball": "MIRRORBALL",
-            "strobe": "STROBE",
+        fixture_order = {
+            fixture.fixture_id: index
+            for index, fixture in enumerate(rekordbox_fixture_catalog())
         }
-        category_order = {
-            name: index for index, name in enumerate(category_names.values())
+        fixtures: dict[str, dict[str, str]] = {
+            fixture.fixture_id: {
+                "fixture_id": fixture.fixture_id,
+                "category": fixture.category.value,
+                "label": fixture.label,
+            }
+            for fixture in rekordbox_fixture_catalog()
         }
-        fixtures: dict[str, dict[str, str]] = {}
         usages: dict[tuple[str, str, int], int] = {}
         macros: list[dict[str, str | None]] = []
 
@@ -521,13 +586,6 @@ class SimulatorService:
                 continue
             for item in adapted.fixture_scenes:
                 fixture_id = item.definition.fixture_id
-                category = category_names[item.definition.fixture_type.value]
-                suffix = fixture_id.rsplit("-", 1)[-1]
-                fixtures[fixture_id] = {
-                    "fixture_id": fixture_id,
-                    "category": category,
-                    "label": f"{category} {suffix}",
-                }
                 colour = getattr(item.scene, "colour", None)
                 for block in getattr(colour, "blocks", ()):
                     for point in (block.colourleft, block.colourright):
@@ -535,11 +593,9 @@ class SimulatorService:
                         key = (reference.path, fixture_id, value)
                         usages[key] = usages.get(key, 0) + 1
 
-        def fixture_sort_key(fixture: dict[str, str]) -> tuple[int, int, str]:
-            suffix = fixture["fixture_id"].rsplit("-", 1)[-1]
+        def fixture_sort_key(fixture: dict[str, str]) -> tuple[int, str]:
             return (
-                category_order[fixture["category"]],
-                int(suffix) if suffix.isdigit() else 0,
+                fixture_order.get(fixture["fixture_id"], len(fixture_order)),
                 fixture["fixture_id"],
             )
 
@@ -666,10 +722,9 @@ class SimulatorService:
     def colour_palettes(self) -> dict[str, object]:
         """Charge la palette éditable et les corrections locales des roues."""
 
-        path = (
+        path = self.colour_palettes_path or (
             self.preferences_path.with_name(".simulator-colour-palettes.json")
-            if self.preferences_path is not None
-            else None
+            if self.preferences_path is not None else None
         )
         defaults: dict[str, object] = {
             "palette": list(DEFAULT_COLOUR_PALETTE),
@@ -687,8 +742,11 @@ class SimulatorService:
         """Persiste les couleurs personnalisées sans altérer les profils DMX."""
 
         validated = self._validate_colour_palettes(payload)
-        if self.preferences_path is not None:
-            path = self.preferences_path.with_name(".simulator-colour-palettes.json")
+        path = self.colour_palettes_path or (
+            self.preferences_path.with_name(".simulator-colour-palettes.json")
+            if self.preferences_path is not None else None
+        )
+        if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
             temporary = path.with_suffix(".tmp")
             temporary.write_text(
@@ -719,8 +777,17 @@ class SimulatorService:
             )
         ):
             raise ValueError("Format de palette de couleurs invalide")
+        # A projector can emit white, but not the three grey shades that used
+        # to simulate brightness in the Gradient palette. Brightness belongs
+        # to the dimmer channel, not to the colour palette.
+        unsupported_greys = {"#D9D9D9", "#A0A0A0", "#606060"}
+        projector_palette = [
+            colour.upper()
+            for colour in palette
+            if colour.upper() not in unsupported_greys
+        ] or ["#FFFFFF"]
         return {
-            "palette": [colour.upper() for colour in palette],
+            "palette": projector_palette,
             "wheel_overrides": {
                 key: colour.upper() for key, colour in overrides.items()
             },
@@ -941,7 +1008,71 @@ class SimulatorService:
         if configured:
             path = Path(configured).expanduser().resolve()
             return path / "macro.db3" if path.is_dir() else path
-        return None
+        return detect_rekordbox_paths().macro_database
+
+    def rekordbox_paths(self) -> dict[str, object]:
+        detected = detect_rekordbox_paths()
+        preferences = self.preferences()
+        lighting = (
+            self.rekordbox_lighting_path
+            or (
+                Path(preferences.rekordbox_lighting_path).expanduser()
+                if preferences.rekordbox_lighting_path.strip()
+                else detected.lighting_directory
+            )
+        )
+        macro = self._configured_macro_database() or detected.macro_database
+        fixture = (
+            Path(preferences.rekordbox_fixture_database_path).expanduser()
+            if preferences.rekordbox_fixture_database_path.strip()
+            else (
+                (lighting / "master.db3")
+                if lighting and (lighting / "master.db3").is_file()
+                else (
+                    (lighting / "master.db")
+                    if lighting and (lighting / "master.db").is_file()
+                    else detected.fixture_database
+                )
+            )
+        )
+        payload = detected.payload()
+        payload.update(
+            {
+                "lighting_directory": str(lighting) if lighting else None,
+                "macro_database": str(macro) if macro else None,
+                "user_database": (
+                    str(lighting / "user.db3")
+                    if lighting and (lighting / "user.db3").is_file()
+                    else None
+                ),
+                "fixture_database": str(fixture) if fixture else None,
+            }
+        )
+        payload["complete"] = all(
+            payload[key] for key in (
+                "macro_database", "user_database", "fixture_database"
+            )
+        )
+        return payload
+
+    def direct_control_service(self) -> DirectControlService:
+        paths = self.rekordbox_paths()
+        lighting = paths.get("lighting_directory")
+        if not lighting:
+            raise ValueError("Répertoire Rekordbox Lighting introuvable")
+        return DirectControlService(
+            Path(str(lighting)),
+            fixture_database=(
+                Path(str(paths["fixture_database"]))
+                if paths.get("fixture_database")
+                else None
+            ),
+            macro_database=(
+                Path(str(paths["macro_database"]))
+                if paths.get("macro_database")
+                else None
+            ),
+        )
 
     def preferences(self) -> ApplicationPreferences:
         """Charge les préférences persistantes ou les valeurs par défaut."""
@@ -966,19 +1097,42 @@ class SimulatorService:
             if configured_database
             else None
         )
+        self.rekordbox_lighting_path = (
+            Path(preferences.rekordbox_lighting_path).expanduser().resolve()
+            if preferences.rekordbox_lighting_path.strip()
+            else None
+        )
         if self.preferences_path is not None:
             self.preferences_path.parent.mkdir(parents=True, exist_ok=True)
-            temporary = self.preferences_path.with_suffix(".tmp")
-            temporary.write_text(
-                json.dumps(preferences.model_dump(), ensure_ascii=False, indent=2),
+            # Several setup controls may persist their value at the same time.
+            # Give every request its own temporary file so concurrent atomic
+            # replacements cannot steal one another's source file.
+            with tempfile.NamedTemporaryFile(
+                mode="w",
                 encoding="utf-8",
-            )
-            temporary.replace(self.preferences_path)
+                dir=self.preferences_path.parent,
+                prefix=f".{self.preferences_path.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as temporary_file:
+                json.dump(
+                    preferences.model_dump(),
+                    temporary_file,
+                    ensure_ascii=False,
+                    indent=2,
+                )
+                temporary_file.write("\n")
+                temporary = Path(temporary_file.name)
+            try:
+                temporary.replace(self.preferences_path)
+            finally:
+                temporary.unlink(missing_ok=True)
         if self.engine is not None:
             self.engine.configure_prism(
                 link_rotate_with_prism=preferences.link_rotate_with_prism,
                 force_prism_for_mh=preferences.force_prism_for_mh,
             )
+        self.configure_osc(preferences)
         return preferences
 
     def require_dmx_services(
@@ -1014,7 +1168,19 @@ class SimulatorService:
         else:
             raise ValueError("Aucune interface DMX n'est sélectionnée")
         engine = DmxOutputEngine(
-            DmxMapper(profiles, self.dmx_dimmer_levels),
+            DmxMapper(
+                profiles,
+                self.dmx_dimmer_levels,
+                {
+                    placement.fixture_id: (
+                        placement.pan_limit_min,
+                        placement.pan_limit_max,
+                        placement.tilt_limit_min,
+                        placement.tilt_limit_max,
+                    )
+                    for placement in self.placement_store.profile.fixtures
+                },
+            ),
             patch.patch,
             output,
             refresh_rate=config.refresh_rate,
@@ -1032,6 +1198,8 @@ class SimulatorService:
             output.disconnect()
             raise
         self.dmx_output_engine = engine
+        if self.moving_head_test is not None:
+            engine.set_moving_head_test(*self.moving_head_test)
 
     def disconnect_dmx(self) -> None:
         if self.dmx_output_engine is not None:
@@ -1040,8 +1208,57 @@ class SimulatorService:
         self.direct_control_active.clear()
 
     def submit_dmx_frame(self, frame: SceneFrame) -> None:
+        self.latest_frame = frame
         if self.dmx_output_engine is not None:
             self.dmx_output_engine.submit(frame)
+
+    def refresh_dmx_movement_limits(self) -> None:
+        """Actualise les limites physiques sans reconnecter l’interface DMX."""
+
+        if self.dmx_output_engine is None:
+            return
+        self.dmx_output_engine.mapper.set_movement_limits(
+            {
+                placement.fixture_id: (
+                    placement.pan_limit_min,
+                    placement.pan_limit_max,
+                    placement.tilt_limit_min,
+                    placement.tilt_limit_max,
+                )
+                for placement in self.placement_store.profile.fixtures
+            }
+        )
+
+    def remote_display_url(self, request: Request) -> str:
+        """Construit une URL LAN sans dépendre d'un service externe."""
+
+        candidates: list[str] = []
+        probe: socket.socket | None = None
+        try:
+            probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            probe.connect(("192.0.2.1", 9))
+            candidates.append(str(probe.getsockname()[0]))
+        except OSError:
+            pass
+        finally:
+            if probe is not None:
+                probe.close()
+        try:
+            candidates.extend(
+                address[4][0]
+                for address in socket.getaddrinfo(
+                    socket.gethostname(), None, family=socket.AF_INET
+                )
+            )
+        except OSError:
+            pass
+        host = next(
+            (value for value in candidates if not value.startswith("127.")),
+            request.url.hostname or "127.0.0.1",
+        )
+        port = request.url.port
+        authority = f"{host}:{port}" if port else host
+        return f"{request.url.scheme}://{authority}/remote"
 
     def set_dmx_dimmer_levels(self, payload: dict[str, Any]) -> dict[str, float]:
         levels = dict(self.dmx_dimmer_levels)
@@ -1062,18 +1279,32 @@ def _editor_fixture_capabilities(
     service: SimulatorService,
     fixture_id: str,
 ) -> dict[str, object]:
-    """Déduit les pistes éditables du matériel patché, avec un repli logique."""
+    """Déduit les pistes éditables du référentiel logique Rekordbox.
 
-    fallback = fixture_id.casefold().startswith("mh-")
-    fallback_capabilities = {
-        "position": fallback,
-        "rotate": fallback,
-        "gobo": fallback,
+    Le patch physique enrichit les roues de gobos et de couleurs, mais il ne
+    doit jamais retirer une piste XML prise en charge par une fixture logique.
+    Le Macro Editor édite la cible Rekordbox, indépendamment du matériel patché.
+    """
+
+    logical_fixture = rekordbox_fixture(fixture_id)
+    logical_channels = (
+        logical_fixture.fixture.channels if logical_fixture is not None else frozenset()
+    )
+    is_legacy_moving_head = fixture_id.casefold().startswith("mh-")
+    logical_capabilities = {
+        "position": (
+            {LogicalChannel.PAN, LogicalChannel.TILT} <= logical_channels
+            or is_legacy_moving_head
+        ),
+        "rotate": (
+            LogicalChannel.ROTATE in logical_channels or is_legacy_moving_head
+        ),
+        "gobo": LogicalChannel.GOBO in logical_channels or is_legacy_moving_head,
     }
     if service.patch_service is None or service.fixture_profiles is None:
         return {
-            "capabilities": fallback_capabilities,
-            "capability_source": "abbreviated_name",
+            "capabilities": logical_capabilities,
+            "capability_source": "rekordbox_logical",
             "gobos": [],
             "colour_wheel": [],
         }
@@ -1083,32 +1314,15 @@ def _editor_fixture_capabilities(
         for entry in service.patch_service.patch.entries
         if entry.fixture_id == fixture_id
     ]
-    capabilities = {"position": False, "rotate": False, "gobo": False}
     gobo_choices: dict[int, dict[str, object]] = {}
     colour_wheel: dict[str, dict[str, object]] = {}
     wheel_overrides = service.colour_palettes()["wheel_overrides"]
-    resolved_profile = False
     for entry in entries:
         profile = service.fixture_profiles.get(entry.profile_id)
         mode = profile.mode(entry.mode) if profile is not None else None
         if profile is None or mode is None:
             continue
-        resolved_profile = True
-        channel_names = [
-            channel.casefold()
-            for channel in mode.channels
-            if isinstance(channel, str)
-        ]
-        has_pan = any(re.search(r"\bpan\b", name) for name in channel_names)
-        has_tilt = any(re.search(r"\btilt\b", name) for name in channel_names)
-        capabilities["position"] |= has_pan and has_tilt
-        capabilities["rotate"] |= any(
-            "rotate" in name or "rotation" in name for name in channel_names
-        )
         gobo_wheels = profile_gobo_wheels(profile)
-        capabilities["gobo"] |= bool(gobo_wheels) or any(
-            "gobo" in name for name in channel_names
-        )
         for wheel in gobo_wheels:
             for slot in wheel["slots"]:
                 display_index = max(1, slot["position"] - 1)
@@ -1165,8 +1379,8 @@ def _editor_fixture_capabilities(
                 )
 
     return {
-        "capabilities": capabilities if resolved_profile else fallback_capabilities,
-        "capability_source": "physical_patch" if resolved_profile else "abbreviated_name",
+        "capabilities": logical_capabilities,
+        "capability_source": "rekordbox_logical",
         "gobos": [gobo_choices[key] for key in sorted(gobo_choices)],
         "colour_wheel": list(colour_wheel.values()),
     }
@@ -1199,11 +1413,57 @@ def create_router(service: SimulatorService) -> APIRouter:
     def preferences() -> ApplicationPreferences:
         return service.preferences()
 
+    @router.get("/rekordbox/paths")
+    def rekordbox_paths() -> dict[str, object]:
+        return service.rekordbox_paths()
+
     @router.put("/preferences", response_model=ApplicationPreferences)
     def save_preferences(
         payload: ApplicationPreferences,
     ) -> ApplicationPreferences:
         return service.save_preferences(payload)
+
+    @router.get("/osc/status")
+    def osc_status() -> dict[str, object]:
+        return service.osc_status()
+
+    @router.get("/remote/status")
+    def remote_status(request: Request) -> dict[str, object]:
+        preferences = service.preferences()
+        return {
+            "enabled": preferences.remote_display_enabled,
+            "url": service.remote_display_url(request),
+            "frame_available": service.latest_frame is not None,
+        }
+
+    @router.get("/remote/frame")
+    def remote_frame() -> dict[str, object]:
+        if not service.preferences().remote_display_enabled:
+            raise HTTPException(status_code=403, detail="Remote display is disabled")
+        return {
+            "frame": (
+                service.latest_frame.model_dump(mode="json")
+                if service.latest_frame is not None
+                else None
+            )
+        }
+
+    @router.get("/remote/qrcode")
+    def remote_qrcode(request: Request) -> Response:
+        try:
+            import qrcode
+            import qrcode.image.svg
+        except ImportError as error:
+            raise HTTPException(
+                status_code=503, detail="QR code support unavailable"
+            ) from error
+        output = io.BytesIO()
+        image = qrcode.make(
+            service.remote_display_url(request),
+            image_factory=qrcode.image.svg.SvgPathImage,
+        )
+        image.save(output)
+        return Response(content=output.getvalue(), media_type="image/svg+xml")
 
     @router.get("/dmx/status")
     def dmx_status() -> dict[str, object]:
@@ -1299,6 +1559,52 @@ def create_router(service: SimulatorService) -> APIRouter:
         service.disconnect_dmx()
         return dmx_status()
 
+    @router.post("/dmx/moving-head-test")
+    def update_moving_head_test(payload: MovingHeadTestRequest) -> dict[str, object]:
+        """Pilote une entrée de lyre physique sans modifier la lecture courante."""
+
+        _, patch, profiles = service.require_dmx_services()
+        entry = next(
+            (item for item in patch.patch.entries if item.entry_id == payload.entry_id),
+            None,
+        )
+        if entry is None or not entry.enabled:
+            raise HTTPException(status_code=404, detail="Lyre de test introuvable")
+        profile = profiles.get(entry.profile_id)
+        categories = " ".join(profile.categories if profile else ()).upper()
+        if "MOVING" not in categories and "HEAD" not in categories:
+            raise HTTPException(
+                status_code=400,
+                detail="L’appareil sélectionné n’est pas une lyre",
+            )
+        state = FixtureState(
+            fixture_id=entry.fixture_id,
+            fixture_type=FixtureType.MOVING_HEAD,
+            dimmer=1,
+            colour_rgb=(255, 255, 255),
+            pan=payload.pan,
+            tilt=payload.tilt,
+            strobe_hz=0,
+            active=True,
+        )
+        service.moving_head_test = (entry.entry_id, state)
+        if service.dmx_output_engine is not None:
+            service.dmx_output_engine.set_moving_head_test(entry.entry_id, state)
+        return {
+            "entry_id": entry.entry_id,
+            "pan": payload.pan,
+            "tilt": payload.tilt,
+            "dimmer": 1,
+            "dmx_connected": service.dmx_output_engine is not None,
+        }
+
+    @router.delete("/dmx/moving-head-test")
+    def stop_moving_head_test() -> dict[str, bool]:
+        service.moving_head_test = None
+        if service.dmx_output_engine is not None:
+            service.dmx_output_engine.set_moving_head_test(None, None)
+        return {"active": False}
+
     @router.post("/dmx/blackout")
     def blackout_dmx() -> dict[str, object]:
         if service.dmx_output_engine is None:
@@ -1355,6 +1661,11 @@ def create_router(service: SimulatorService) -> APIRouter:
             interface.save(config)
         except (TypeError, ValueError) as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
+        except OSError as error:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Impossible d'enregistrer la configuration DMX : {error}",
+            ) from error
         response = asdict(config)
         response["interface_type"] = config.interface_type.value
         return response
@@ -1605,8 +1916,11 @@ def create_router(service: SimulatorService) -> APIRouter:
         service.disconnect_dmx()
         importer = RekordboxLightingImporter(profiles, patch)
         try:
-            result = importer.import_patch(
-                service.rekordbox_lighting_path or DEFAULT_REKORDBOX_LIGHTING_DIRECTORY
+            paths = service.rekordbox_paths()
+            result = importer.import_databases(
+                Path(str(paths["user_database"])),
+                Path(str(paths["fixture_database"])),
+                Path(str(paths["macro_database"])),
             )
         except (OSError, TypeError, ValueError) as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
@@ -1615,9 +1929,11 @@ def create_router(service: SimulatorService) -> APIRouter:
     @router.get("/rekordbox/direct-control")
     def rekordbox_direct_control() -> dict[str, Any]:
         try:
-            result = DirectControlService(
-                service.rekordbox_lighting_path or DEFAULT_REKORDBOX_LIGHTING_DIRECTORY
-            ).load()
+            result = service.direct_control_service().load()
+            for action in result["actions"]:
+                action["active"] = (
+                    action["button_num"] in service.direct_control_active
+                )
             if service.patch_service is not None:
                 display_names = patch_entry_display_names(service.patch_service.patch)
                 patch_entries = {
@@ -1657,9 +1973,7 @@ def create_router(service: SimulatorService) -> APIRouter:
     @router.post("/rekordbox/direct-control")
     def publish_rekordbox_direct_control(payload: dict[str, Any]) -> dict[str, Any]:
         try:
-            direct_controls = DirectControlService(
-                service.rekordbox_lighting_path or DEFAULT_REKORDBOX_LIGHTING_DIRECTORY
-            )
+            direct_controls = service.direct_control_service()
             current = direct_controls.load()
             deactivated_buttons = sorted(service.direct_control_active)
             if service.dmx_output_engine is not None:
@@ -1696,9 +2010,7 @@ def create_router(service: SimulatorService) -> APIRouter:
                 detail="Le bouton doit être compris entre 1 et 9",
             )
         try:
-            controls = DirectControlService(
-                service.rekordbox_lighting_path or DEFAULT_REKORDBOX_LIGHTING_DIRECTORY
-            ).load()
+            controls = service.direct_control_service().load()
             action = next(
                 item for item in controls["actions"] if item["button_num"] == button
             )
@@ -1769,6 +2081,7 @@ def create_router(service: SimulatorService) -> APIRouter:
                 profiles,
                 service.placement_store,
             )["placements"]
+            service.refresh_dmx_movement_limits()
         except (KeyError, TypeError, ValueError) as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
         return synced
@@ -1784,6 +2097,7 @@ def create_router(service: SimulatorService) -> APIRouter:
         try:
             fixture = _placement_from_payload(payload)
             service.placement_store.update(fixture)
+            service.refresh_dmx_movement_limits()
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
         return asdict(fixture)
@@ -1973,13 +2287,14 @@ def create_router(service: SimulatorService) -> APIRouter:
     def load_default_rekordbox_database() -> list[SceneReference]:
         """Ouvre directement la base Rekordbox de l'utilisateur courant."""
 
-        if not DEFAULT_REKORDBOX_DATABASE_PATH.is_file():
+        database = service._configured_macro_database()
+        if database is None or not database.is_file():
             raise HTTPException(
                 status_code=404,
                 detail="La base macro.db3 Rekordbox est introuvable",
             )
         try:
-            return service.set_source(DEFAULT_REKORDBOX_DATABASE_PATH)
+            return service.set_source(database)
         except (OSError, ValueError) as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -2011,11 +2326,19 @@ def create_router(service: SimulatorService) -> APIRouter:
         if service.adapted_scene is None:
             return []
         patch_labels: dict[str, list[str]] = {}
+        patch_instances: dict[str, list[dict[str, str]]] = {}
         if service.patch_service is not None:
             display_names = patch_entry_display_names(service.patch_service.patch)
             for entry in service.patch_service.patch.entries:
-                patch_labels.setdefault(entry.fixture_id, []).append(
-                    display_names[entry.entry_id]
+                if not entry.enabled:
+                    continue
+                label = display_names[entry.entry_id]
+                patch_labels.setdefault(entry.fixture_id, []).append(label)
+                patch_instances.setdefault(entry.fixture_id, []).append(
+                    {
+                        "instance_id": entry.entry_id,
+                        "label": label,
+                    }
                 )
         return [
             {
@@ -2026,6 +2349,25 @@ def create_router(service: SimulatorService) -> APIRouter:
                         item.definition.fixture_id,
                         [item.definition.fixture_id],
                     )
+                ),
+                "label": (
+                    rekordbox_fixture(item.definition.fixture_id).fixture.label
+                    if rekordbox_fixture(item.definition.fixture_id) is not None
+                    else item.definition.fixture_id
+                ),
+                "category": (
+                    rekordbox_fixture(item.definition.fixture_id).fixture.category.value
+                    if rekordbox_fixture(item.definition.fixture_id) is not None
+                    else "EFFECT"
+                ),
+                "instances": patch_instances.get(
+                    item.definition.fixture_id,
+                    [
+                        {
+                            "instance_id": item.definition.fixture_id,
+                            "label": item.definition.fixture_id,
+                        }
+                    ],
                 ),
                 **_editor_fixture_capabilities(
                     service,
@@ -2079,7 +2421,7 @@ def create_router(service: SimulatorService) -> APIRouter:
 
     @router.get("/scenes/composition/groups", response_model=tuple[FixtureGroup, ...])
     def macro_editor_groups() -> tuple[FixtureGroup, ...]:
-        """Retourne les huit groupes de fixtures de la macro active."""
+        """Retourne les seize groupes de fixtures de la macro active."""
 
         try:
             return service.editor_groups()
@@ -2090,7 +2432,7 @@ def create_router(service: SimulatorService) -> APIRouter:
     def save_macro_editor_groups(
         groups: tuple[FixtureGroup, ...],
     ) -> tuple[FixtureGroup, ...]:
-        """Sauvegarde immédiatement les huit groupes de fixtures."""
+        """Sauvegarde immédiatement les seize groupes de fixtures."""
 
         try:
             return service.save_editor_groups(groups)
@@ -2442,6 +2784,37 @@ def create_websocket_router(service: SimulatorService) -> APIRouter:
                 )
                 service.submit_dmx_frame(frame)
                 await websocket.send_json(frame.model_dump(mode="json"))
+                await asyncio.sleep(1 / fps)
+        except WebSocketDisconnect:
+            return
+
+    @router.websocket("/ws/remote")
+    async def remote_stream(websocket: WebSocket) -> None:
+        """Diffuse la dernière frame calculée sans avancer un second lecteur."""
+
+        await websocket.accept()
+        if not service.preferences().remote_display_enabled:
+            await websocket.send_json({"detail": "Remote display is disabled"})
+            await websocket.close(code=1008)
+            return
+        fps = _bounded_float(websocket.query_params.get("fps"), 30.0, 1.0, 60.0)
+        try:
+            while True:
+                frame = service.latest_frame
+                if frame is not None:
+                    await websocket.send_json(
+                        {
+                            "frame": frame.model_dump(mode="json"),
+                            "scene_path": (
+                                str(service.adapted_scene.source_path)
+                                if service.adapted_scene is not None
+                                else None
+                            ),
+                            "direct_control_active": sorted(
+                                service.direct_control_active
+                            ),
+                        }
+                    )
                 await asyncio.sleep(1 / fps)
         except WebSocketDisconnect:
             return

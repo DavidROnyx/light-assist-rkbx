@@ -1074,6 +1074,23 @@ MESSAGES["it-IT"] = {
   rekordboxExportFailed: "Impossibile esportare in Rekordbox: {error}",
 };
 
+Object.assign(ENGLISH, {
+  "Animer la caméra": "Animate camera",
+  "Arrêter l’animation caméra": "Stop camera animation",
+});
+Object.assign(SPANISH, {
+  "Animer la caméra": "Animar la cámara",
+  "Arrêter l’animation caméra": "Detener la animación de la cámara",
+});
+Object.assign(GERMAN, {
+  "Animer la caméra": "Kamera animieren",
+  "Arrêter l’animation caméra": "Kameraanimation stoppen",
+});
+Object.assign(ITALIAN, {
+  "Animer la caméra": "Anima la telecamera",
+  "Arrêter l’animation caméra": "Interrompi l’animazione della telecamera",
+});
+
 let language = readLanguage();
 const originalText = new WeakMap();
 const originalAttributes = new WeakMap();

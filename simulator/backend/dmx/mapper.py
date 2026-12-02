@@ -34,6 +34,7 @@ class DmxMapper:
         self,
         profiles: FixtureProfileRepository,
         dimmer_levels: dict[str, float] | None = None,
+        movement_limits: dict[str, tuple[float, float, float, float]] | None = None,
     ) -> None:
         self.profiles = profiles
         self._source_cache: dict[str, tuple[int, dict[str, Any]]] = {}
@@ -42,14 +43,24 @@ class DmxMapper:
             tuple[int, dict[int, tuple[int, int]]] | None,
         ] = {}
         self._dimmer_levels = dict(dimmer_levels or {})
+        self._movement_limits = dict(movement_limits or {})
 
     def set_dimmer_levels(self, levels: dict[str, float]) -> None:
         self._dimmer_levels = dict(levels)
+
+    def set_movement_limits(
+        self,
+        limits: dict[str, tuple[float, float, float, float]],
+    ) -> None:
+        self._movement_limits = dict(limits)
 
     def map_frame(
         self,
         frame: SceneFrame,
         patch: PatchProfile,
+        *,
+        apply_dimmer_levels: bool = True,
+        apply_movement_limits: bool = True,
     ) -> dict[int, DmxUniverse]:
         universes: dict[int, DmxUniverse] = {}
         states = {fixture.fixture_id: fixture for fixture in frame.fixtures}
@@ -60,9 +71,23 @@ class DmxMapper:
             state = states.get(entry.fixture_id)
             if profile is None or state is None:
                 continue
-            state = state.model_copy(
-                update={"dimmer": state.dimmer * self._dimmer_scale(state)}
+            limits = (
+                self._movement_limits.get(entry.entry_id)
+                if apply_movement_limits
+                else None
             )
+            if limits is not None and state.fixture_type.value == "moving_head":
+                pan_min, pan_max, tilt_min, tilt_max = limits
+                state = state.model_copy(
+                    update={
+                        "pan": _map_axis_to_limits(state.pan, pan_min, pan_max),
+                        "tilt": _map_axis_to_limits(state.tilt, tilt_min, tilt_max),
+                    }
+                )
+            if apply_dimmer_levels:
+                state = state.model_copy(
+                    update={"dimmer": state.dimmer * self._dimmer_scale(state)}
+                )
             universe = universes.setdefault(
                 entry.universe,
                 DmxUniverse(entry.universe),
@@ -83,6 +108,20 @@ class DmxMapper:
                     channel, value = gobo
                     universe.set(entry.address + channel - 1, value)
         return universes
+
+    def map_test_frame(
+        self,
+        frame: SceneFrame,
+        patch: PatchProfile,
+    ) -> dict[int, DmxUniverse]:
+        """Mappe un diagnostic physique sans appliquer les masters dimmer."""
+
+        return self.map_frame(
+            frame,
+            patch,
+            apply_dimmer_levels=False,
+            apply_movement_limits=False,
+        )
 
     def _gobo_mapping(
         self,
@@ -272,6 +311,13 @@ class DmxMapper:
             self._source_cache[profile.source_file] = (modified_at, payload)
             return payload
         return cached[1]
+
+
+def _map_axis_to_limits(value: float, minimum: float, maximum: float) -> float:
+    """Projette une commande logique 0–255 dans la plage physique configurée."""
+
+    normalised = max(0.0, min(255.0, value)) / 255.0
+    return minimum + (maximum - minimum) * normalised
 
 
 def _channel_functions(channel: dict[str, Any]) -> set[str]:

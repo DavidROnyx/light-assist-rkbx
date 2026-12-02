@@ -10,7 +10,7 @@ from typing import Protocol
 from simulator.backend.dmx.mapper import DmxMapper
 from simulator.backend.dmx.models import PatchProfile
 from simulator.backend.dmx.universe import DmxUniverse
-from simulator.backend.schemas import PlaybackStatus, SceneFrame
+from simulator.backend.schemas import FixtureState, PlaybackStatus, SceneFrame
 
 
 class DmxTransport(Protocol):
@@ -69,6 +69,7 @@ class DmxOutputEngine:
         self._output_active = False
         self._last_universes: dict[int, bytes] = {}
         self._direct_overrides: dict[int, dict[int, int]] = {}
+        self._moving_head_test: tuple[str, FixtureState] | None = None
 
     def start(self) -> None:
         if self.running:
@@ -112,6 +113,18 @@ class DmxOutputEngine:
                 # Retirer la couche révèle l'action active précédente ou la
                 # frame de lecture sous-jacente.
                 self._direct_overrides.pop(button, None)
+
+    def set_moving_head_test(
+        self, entry_id: str | None, state: FixtureState | None
+    ) -> None:
+        """Force une seule entrée physique après le rendu normal de la frame."""
+
+        with self._lock:
+            self._moving_head_test = (
+                (entry_id, state)
+                if entry_id is not None and state is not None
+                else None
+            )
 
     def blackout(self) -> None:
         with self._lock:
@@ -186,6 +199,7 @@ class DmxOutputEngine:
                 button: dict(values)
                 for button, values in self._direct_overrides.items()
             }
+            moving_head_test = self._moving_head_test
         active = frame is not None and frame_at is not None
         active = active and now - frame_at <= self.frame_timeout
         active = active and frame.playback_status is not PlaybackStatus.STOPPED
@@ -201,6 +215,34 @@ class DmxOutputEngine:
                 for button in direct_overrides:
                     for address, value in direct_overrides[button].items():
                         universe.set(address, value)
+            if moving_head_test is not None:
+                entry_id, test_state = moving_head_test
+                entry = next(
+                    (item for item in self.patch.entries if item.entry_id == entry_id),
+                    None,
+                )
+                if entry is not None and entry.enabled:
+                    test_frame = SceneFrame(
+                        time_beats=0,
+                        time_seconds=0,
+                        beat_number=0,
+                        fixtures=(test_state,),
+                        playback_status=PlaybackStatus.PLAYING,
+                    )
+                    test_patch = PatchProfile(entries=(entry,))
+                    test_mapper = getattr(
+                        self.mapper,
+                        "map_test_frame",
+                        self.mapper.map_frame,
+                    )
+                    test_universes = test_mapper(test_frame, test_patch)
+                    test_universe = test_universes.get(entry.universe)
+                    if test_universe is not None:
+                        universe = universes.setdefault(
+                            entry.universe, DmxUniverse(entry.universe)
+                        )
+                        for address in range(entry.address, entry.last_address + 1):
+                            universe.set(address, test_universe.get(address))
             snapshots = {
                 number: universe.snapshot() for number, universe in universes.items()
             }
@@ -208,7 +250,9 @@ class DmxOutputEngine:
             with self._lock:
                 self._last_universes = snapshots
                 self._frames_sent += 1
-                self._output_active = bool(active or direct_overrides)
+                self._output_active = bool(
+                    active or direct_overrides or moving_head_test is not None
+                )
                 self._last_error = None
         except (OSError, RuntimeError, ValueError) as error:
             with self._lock:

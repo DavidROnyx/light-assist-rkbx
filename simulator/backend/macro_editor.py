@@ -80,7 +80,17 @@ class MovementBlockPayload(IntervalPayload):
 
 
 class MovementPresetRequest(BaseModel):
-    preset: Literal["Circle", "Line", "Square", "Diamond", "Lissajous"]
+    preset: Literal[
+        "Circle",
+        "Eight",
+        "Line",
+        "Line2",
+        "Diamond",
+        "Square",
+        "SquareChoppy",
+        "Leaf",
+        "Lissajous",
+    ]
     block: MovementBlockPayload
 
 
@@ -101,11 +111,23 @@ def convert_movement_preset(request: MovementPresetRequest) -> MovementBlockPayl
             "phase_x": 0,
             "phase_y": 90,
         },
+        "Eight": {
+            "frequency_x": 2,
+            "frequency_y": 3,
+            "phase_x": 90,
+            "phase_y": 0,
+        },
         "Line": {
             "height": 0,
             "frequency_x": 1,
             "frequency_y": 1,
             "phase_x": 0,
+            "phase_y": 0,
+        },
+        "Line2": {
+            "frequency_x": 2,
+            "frequency_y": 3,
+            "phase_x": 90,
             "phase_y": 0,
         },
         "Square": {
@@ -114,11 +136,23 @@ def convert_movement_preset(request: MovementPresetRequest) -> MovementBlockPayl
             "phase_x": 0,
             "phase_y": 90,
         },
+        "SquareChoppy": {
+            "frequency_x": 2,
+            "frequency_y": 3,
+            "phase_x": 90,
+            "phase_y": 0,
+        },
         "Diamond": {
             "frequency_x": 1,
             "frequency_y": 1,
             "phase_x": 0,
             "phase_y": 90,
+        },
+        "Leaf": {
+            "frequency_x": 2,
+            "frequency_y": 3,
+            "phase_x": 90,
+            "phase_y": 0,
         },
         "Lissajous": {
             "frequency_x": 2,
@@ -141,10 +175,14 @@ class GoboBlockPayload(IntervalPayload):
     goboindex: int
 
 
+FIXTURE_GROUP_COUNT = 16
+GLOBAL_FIXTURE_GROUP_KEY = "__fixture_groups__"
+
+
 class FixtureGroup(BaseModel):
     """Groupe de fixtures compatible avec la composition historique."""
 
-    group_id: str = Field(pattern=r"^G[1-8]$")
+    group_id: str = Field(pattern=r"^G(?:[1-9]|1[0-6])$")
     name: str = Field(default="", max_length=40)
     fixture_ids: tuple[str, ...] = ()
 
@@ -157,7 +195,9 @@ class FixtureGroupStore:
 
     def load(self, macro_key: str) -> tuple[FixtureGroup, ...]:
         composition = self._payload().get(macro_key, {})
-        raw_groups = composition.get("groups", []) if isinstance(composition, dict) else []
+        raw_groups = (
+            composition.get("groups", []) if isinstance(composition, dict) else []
+        )
         by_id: dict[str, FixtureGroup] = {}
         for raw_group in raw_groups if isinstance(raw_groups, list) else ():
             try:
@@ -167,20 +207,41 @@ class FixtureGroupStore:
             by_id[group.group_id] = group
         return tuple(
             by_id.get(f"G{index}", FixtureGroup(group_id=f"G{index}"))
-            for index in range(1, 9)
+            for index in range(1, FIXTURE_GROUP_COUNT + 1)
         )
+
+    def load_shared(self) -> tuple[FixtureGroup, ...]:
+        """Charge les groupes globaux ou récupère le meilleur ancien jeu par macro."""
+
+        payload = self._payload()
+        if GLOBAL_FIXTURE_GROUP_KEY in payload:
+            return self.load(GLOBAL_FIXTURE_GROUP_KEY)
+        legacy_keys = [key for key in payload if key != GLOBAL_FIXTURE_GROUP_KEY]
+        if not legacy_keys:
+            return self.load(GLOBAL_FIXTURE_GROUP_KEY)
+        legacy_key = max(
+            legacy_keys,
+            key=lambda key: sum(bool(group.fixture_ids) for group in self.load(key)),
+        )
+        return self.load(legacy_key)
+
+    def save_shared(self, groups: tuple[FixtureGroup, ...]) -> None:
+        """Persiste l'unique configuration de groupes utilisée par l'application."""
+
+        self.save(GLOBAL_FIXTURE_GROUP_KEY, groups)
 
     def save(self, macro_key: str, groups: tuple[FixtureGroup, ...]) -> None:
         by_id = {group.group_id: group for group in groups}
-        expected = {f"G{index}" for index in range(1, 9)}
-        if set(by_id) != expected or len(groups) != 8:
-            raise ValueError("Les groupes G1 à G8 doivent être fournis une seule fois")
+        expected = {f"G{index}" for index in range(1, FIXTURE_GROUP_COUNT + 1)}
+        if set(by_id) != expected or len(groups) != FIXTURE_GROUP_COUNT:
+            raise ValueError("Les groupes G1 à G16 doivent être fournis une seule fois")
         payload = self._payload()
         composition = payload.get(macro_key, {})
         if not isinstance(composition, dict):
             composition = {}
         composition["groups"] = [
-            by_id[f"G{index}"].model_dump(mode="json") for index in range(1, 9)
+            by_id[f"G{index}"].model_dump(mode="json")
+            for index in range(1, FIXTURE_GROUP_COUNT + 1)
         ]
         payload[macro_key] = composition
         self.path.parent.mkdir(parents=True, exist_ok=True)

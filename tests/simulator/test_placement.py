@@ -109,5 +109,5 @@ def test_all_default_mounting_orientations_are_zero() -> None:
         "bar-5",
         "bar-6",
         "strobe-1",
-        "strobe-2",
+        "laser-1",
     }

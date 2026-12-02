@@ -25,6 +25,7 @@ export function setupDmxMonitor({
   let statusPending = false;
   let outputActive = false;
   let connected = false;
+  let configured = false;
 
   for (let rowIndex = 0; rowIndex < 32; rowIndex += 1) {
     const row = document.createElement("tr");
@@ -57,6 +58,7 @@ export function setupDmxMonitor({
     } else {
       window.clearInterval(refreshTimer);
     }
+    synchronizeStatusPolling();
     window.dispatchEvent(new Event("resize"));
   }
 
@@ -67,7 +69,7 @@ export function setupDmxMonitor({
       const status = await loadStatus();
       outputActive = status.output_active;
       connected = status.connected;
-      const configured = (
+      configured = (
         status.enabled && status.interface_type !== "disabled"
       );
       const outputDisabled = status.interface_type === "disabled";
@@ -105,6 +107,7 @@ export function setupDmxMonitor({
           : `${interfaceLabel} · ${localText("inactive", "inactive")}`;
       footerState.classList.toggle("active", status.connected);
       if (!outputActive) renderBlackout();
+      synchronizeStatusPolling();
     } catch {
       outputActive = false;
       connected = false;
@@ -116,6 +119,13 @@ export function setupDmxMonitor({
     } finally {
       statusPending = false;
     }
+  }
+
+  function synchronizeStatusPolling() {
+    window.clearInterval(statusTimer);
+    statusTimer = undefined;
+    if (!configured && !connected && panel.hidden) return;
+    statusTimer = window.setInterval(refreshConnection, 2000);
   }
 
   async function refresh() {
@@ -196,6 +206,9 @@ export function setupDmxMonitor({
   window.addEventListener("leftpanelopen", (event) => {
     if (event.detail?.panel !== "dmx" && !panel.hidden) setOpen(false);
   });
+  window.addEventListener("dmxconfigurationchange", () => {
+    refreshConnection();
+  });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       refreshConnection();
@@ -210,7 +223,6 @@ export function setupDmxMonitor({
     refreshConnection();
     refresh();
   });
-  statusTimer = window.setInterval(refreshConnection, 2000);
   window.addEventListener("beforeunload", () => {
     window.clearInterval(statusTimer);
     window.clearInterval(refreshTimer);

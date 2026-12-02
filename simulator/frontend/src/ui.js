@@ -1,6 +1,7 @@
 import { currentLanguage, t } from "./i18n.js?v=20260802-41";
 
-let lastScenes = [];
+let lastGroupScenes = [];
+let lastPhaseScenes = [];
 let lastSceneSelect;
 let lastPhaseContainer;
 let lastActivePath;
@@ -14,6 +15,7 @@ export function setupUi({ onLoadGroup, onPhaseSelect, onPlay, onPause, onStop, o
     phaseButtons: document.querySelector("#phase-buttons"),
     play: document.querySelector("#play"), pause: document.querySelector("#pause"), stop: document.querySelector("#stop"),
     timeline: document.querySelector("#timeline"), bpm: document.querySelector("#bpm"), loop: document.querySelector("#loop-enabled"),
+    cameraAnimate: document.querySelector("#camera-animate"),
     status: document.querySelector("#scene-status"), fps: document.querySelector("#fps"), time: document.querySelector("#time"), timelineBeat: document.querySelector("#timeline-beat"),
   };
   elements.select.addEventListener("change", () => onLoadGroup(elements.select.value));
@@ -31,10 +33,10 @@ export function setupUi({ onLoadGroup, onPhaseSelect, onPlay, onPause, onStop, o
   window.addEventListener("languagechange", () => {
     if (lastSceneSelect) {
       const selectedGroup = lastSceneSelect.value;
-      populateSceneGroups(lastSceneSelect, lastScenes);
+      populateSceneGroups(lastSceneSelect, lastGroupScenes);
       lastSceneSelect.value = selectedGroup;
     }
-    if (lastPhaseContainer) renderPhaseButtons(lastPhaseContainer, lastScenes, lastActivePath, lastPhaseCallback);
+    if (lastPhaseContainer) renderPhaseButtons(lastPhaseContainer, lastPhaseScenes, lastActivePath, lastPhaseCallback);
     if (lastFrame) updateFrame(elements, lastFrame, lastDuration);
   });
   return elements;
@@ -42,7 +44,7 @@ export function setupUi({ onLoadGroup, onPhaseSelect, onPlay, onPause, onStop, o
 
 export function populateSceneGroups(select, scenes) {
   lastSceneSelect = select;
-  lastScenes = scenes;
+  lastGroupScenes = scenes;
   const groups = [...new Set(
     scenes.filter((scene) => scene.status !== "invalid").map((scene) => scene.group_key),
   )].sort(compareGroups);
@@ -52,7 +54,7 @@ export function populateSceneGroups(select, scenes) {
 
 export function renderPhaseButtons(container, scenes, activePath, onSelect = lastPhaseCallback) {
   lastPhaseContainer = container;
-  lastScenes = scenes;
+  lastPhaseScenes = scenes;
   lastActivePath = activePath;
   lastPhaseCallback = onSelect;
   const buttons = [...scenes].sort(comparePhases).map((scene) => {

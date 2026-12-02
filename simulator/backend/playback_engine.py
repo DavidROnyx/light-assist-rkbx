@@ -88,6 +88,16 @@ class PlaybackEngine:
         for item in self._scene.fixture_scenes:
             rotate_value = self._rotate_value(item.scene, timeline_time)
             is_moving_head = item.definition.fixture_type.value == "moving_head"
+            pan, tilt = (
+                self._pan_tilt(
+                    item.scene,
+                    timeline_time,
+                    bpm,
+                    movement_time_beats=motor_time,
+                )
+                if is_moving_head
+                else (item.definition.transform.pan, item.definition.transform.tilt)
+            )
             prism_enabled = (
                 self._force_prism_for_mh and is_moving_head
             ) or (
@@ -98,16 +108,8 @@ class PlaybackEngine:
                 fixture_type=item.definition.fixture_type,
                 dimmer=self._dimmer(item.scene, timeline_time),
                 colour_rgb=self._colour(item.scene, timeline_time),
-                pan=(
-                    self._pan_tilt(item.scene, motor_time, bpm)[0]
-                    if is_moving_head
-                    else item.definition.transform.pan
-                ),
-                tilt=(
-                    self._pan_tilt(item.scene, motor_time, bpm)[1]
-                    if is_moving_head
-                    else item.definition.transform.tilt
-                ),
+                pan=pan,
+                tilt=tilt,
                 strobe_hz=self._strobe_hz(item.scene, timeline_time),
                 gobo_index=self._gobo_index(item.scene, timeline_time),
                 prism_enabled=prism_enabled,
@@ -274,20 +276,36 @@ class PlaybackEngine:
         return max(0.0, value * 10.0)
 
     def _pan_tilt(
-        self, scene: LightingScene, time_beats: float, bpm: float
+        self,
+        scene: LightingScene,
+        timeline_time_beats: float,
+        bpm: float,
+        *,
+        movement_time_beats: float | None = None,
     ) -> tuple[float, float]:
         if scene.position is None or not scene.position.blocks:
             return (127.0, 127.0)
 
-        block = self._active_block(scene.position.blocks, time_beats)
+        # Le bloc actif appartient à la timeline de la macro et doit donc
+        # repartir du début à chaque boucle. La phase du motif peut, elle,
+        # rester continue afin d'éviter un saut mécanique au bouclage.
+        block = self._active_block(scene.position.blocks, timeline_time_beats)
+        phase_time_beats = (
+            timeline_time_beats
+            if movement_time_beats is None
+            else movement_time_beats
+        )
         pattern = block.pattern.value.casefold()
         supported_patterns = {
             "circle",
             "diamond",
+            "eight",
+            "leaf",
             "line",
             "line2",
             "lissajous",
             "square",
+            "squarechoppy",
             "squar",
         }
         if pattern not in supported_patterns or block.period_time.value <= 0:
@@ -298,7 +316,7 @@ class PlaybackEngine:
             )
             return (127.0, 127.0)
 
-        elapsed_seconds = time_beats * 60 / bpm
+        elapsed_seconds = phase_time_beats * 60 / bpm
         period_seconds = block.period_time.value / 1000
         direction = (
             -1 if block.direction.value.casefold() in {"backward", "reverse"} else 1
@@ -311,10 +329,20 @@ class PlaybackEngine:
         ) % 1
         rotation = math.radians(block.round_angle.value)
 
-        if pattern in {"square", "squar"}:
+        if pattern == "squarechoppy":
+            unit_pan, unit_tilt = self._square_choppy_position(progress)
+        elif pattern in {"square", "squar"}:
             unit_pan, unit_tilt = self._square_position(progress)
         elif pattern == "diamond":
             unit_pan, unit_tilt = self._diamond_position(progress)
+        elif pattern == "eight":
+            cycle = math.tau * progress
+            unit_pan, unit_tilt = math.sin(cycle), math.sin(2 * cycle)
+        elif pattern == "leaf":
+            cycle = math.tau * progress
+            sine = math.sin(cycle)
+            unit_pan = math.copysign(math.sqrt(abs(sine)), sine)
+            unit_tilt = math.sin(2 * cycle)
         elif pattern in {"line", "line2"}:
             sweep = math.sin(math.tau * progress)
             unit_pan, unit_tilt = (sweep, 0.0) if pattern == "line" else (0.0, sweep)
@@ -367,6 +395,22 @@ class PlaybackEngine:
         if index == 2:
             return (1 - 2 * offset, -1)
         return (-1, -1 + 2 * offset)
+
+    @staticmethod
+    def _square_choppy_position(progress: float) -> tuple[float, float]:
+        """Saute entre les coins et milieux de côté du rectangle."""
+
+        positions = (
+            (-1.0, 1.0),
+            (0.0, 1.0),
+            (1.0, 1.0),
+            (1.0, 0.0),
+            (1.0, -1.0),
+            (0.0, -1.0),
+            (-1.0, -1.0),
+            (-1.0, 0.0),
+        )
+        return positions[int((progress % 1) * len(positions))]
 
     @staticmethod
     def _diamond_position(progress: float) -> tuple[float, float]:

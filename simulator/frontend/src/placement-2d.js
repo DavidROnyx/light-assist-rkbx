@@ -234,10 +234,10 @@ function renderView(
   placements.forEach((placement) => {
     const point = project(placement.position, view);
     const type = fixtureType(placement.fixture_id);
-    const marker = type === "truss"
-      ? createTrussMarker(placement, point, view)
+    const marker = type === "truss" || type === "dj_stand"
+      ? createScenicMarker(placement, point, view, type)
       : document.createElementNS(SVG_NS, "circle");
-    if (type !== "truss") {
+    if (type !== "truss" && type !== "dj_stand") {
       marker.setAttribute("cx", point.x);
       marker.setAttribute("cy", point.y);
       marker.setAttribute("r", ".22");
@@ -280,7 +280,19 @@ function renderMarquee(svg, start, current) {
   svg.append(rectangle);
 }
 
-function createTrussMarker(placement, point, view) {
+function createScenicMarker(placement, point, view, type) {
+  if (type === "dj_stand") {
+    const marker = document.createElementNS(SVG_NS, "rect");
+    const rotation = placement.mounting_rotation ?? { x: 0, y: 0, z: 0 };
+    marker.setAttribute("x", point.x - 1.6);
+    marker.setAttribute("y", point.y - .36);
+    marker.setAttribute("width", "3.2");
+    marker.setAttribute("height", ".72");
+    marker.setAttribute("rx", ".08");
+    const angle = view === "top" ? -rotation.y : view === "front" ? -rotation.z : -rotation.x;
+    marker.setAttribute("transform", `rotate(${angle} ${point.x} ${point.y})`);
+    return marker;
+  }
   const marker = document.createElementNS(SVG_NS, "line");
   const length = placement.beam_length ?? 3;
   const rotation = placement.mounting_rotation ?? { x: 0, y: 0, z: 0 };

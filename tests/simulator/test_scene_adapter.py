@@ -80,12 +80,16 @@ def test_scene_adapter_maps_effect_and_laser_macro_sources(tmp_path: Path) -> No
 
     adapted = SceneAdapter().load(source)
 
-    assert [
-        fixture.definition.fixture_id for fixture in adapted.fixture_scenes
-    ] == ["effect-1", "effect-2", "laser-1"]
+    assert [fixture.definition.fixture_id for fixture in adapted.fixture_scenes] == [
+        "effect-1",
+        "effect-2",
+        "laser-1",
+    ]
 
 
-def test_scene_adapter_maps_pioneer_strobe_to_two_fixtures(tmp_path: Path) -> None:
+def test_scene_adapter_maps_pioneer_strobe_to_its_single_logical_fixture(
+    tmp_path: Path,
+) -> None:
     source = tmp_path / "100020-Test"
     source.mkdir()
     (source / "15-Strobe").write_text(_macro_xml(), encoding="utf-8")
@@ -94,7 +98,6 @@ def test_scene_adapter_maps_pioneer_strobe_to_two_fixtures(tmp_path: Path) -> No
 
     assert [fixture.definition.fixture_id for fixture in adapted.fixture_scenes] == [
         "strobe-1",
-        "strobe-2",
     ]
     assert all(
         fixture.definition.fixture_type is FixtureType.STROBE

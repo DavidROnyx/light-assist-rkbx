@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#08111e">
+    <title>Remote display · Lighting Assistant</title>
+    <link rel="stylesheet" href="/src/remote-display.css?v=20260812-3">
+    <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+  </head>
+  <body>
+    <main class="remote-display">
+      <section id="remote-viewport" aria-label="Vue 3D"></section>
+      <output id="remote-state" class="remote-state" aria-live="polite">Connexion…</output>
+      <nav id="remote-macros" class="remote-macros" aria-label="Macros"></nav>
+      <button id="remote-fullscreen" class="remote-fullscreen" type="button" aria-label="Plein écran" title="Plein écran">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg>
+      </button>
+      <section id="remote-disabled" class="remote-disabled" hidden>
+        <h1>Affichage distant désactivé</h1>
+        <p>Activez « Affichage distant » dans Configuration.</p>
+      </section>
+    </main>
+    <script type="module" src="/src/remote-display.js?v=20260812-6"></script>
+  </body>
+</html>

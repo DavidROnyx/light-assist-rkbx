@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -89,6 +88,14 @@ class SceneFrame(BaseModel):
     playback_status: PlaybackStatus
 
 
+class MovingHeadTestRequest(BaseModel):
+    """Commande brute d'une lyre physique depuis l'outil de calibration."""
+
+    entry_id: str = Field(min_length=1)
+    pan: float = Field(ge=0.0, le=255.0)
+    tilt: float = Field(ge=0.0, le=255.0)
+
+
 class PlaybackState(BaseModel):
     """État de lecture indépendant du transport HTTP."""
 
@@ -111,7 +118,12 @@ class ApplicationPreferences(BaseModel):
     show_xml_button: bool = True
     show_dmx_button: bool = True
     show_dmx_dimmer_button: bool = True
+    show_osc_button: bool = True
+    osc_enabled: bool = False
+    osc_listen_ip: str = "127.0.0.1"
+    osc_listen_port: int = Field(default=4460, ge=1, le=65535)
     show_direct_control_panel: bool = False
+    remote_display_enabled: bool = False
     speed: float = Field(default=1, ge=0.5, le=2)
     prism_intensity: float = Field(default=100, ge=0, le=100)
     prism_ray_step: int = Field(default=40, ge=1)
@@ -119,19 +131,9 @@ class ApplicationPreferences(BaseModel):
     gobo_ray_thickness: float = Field(default=100, ge=10, le=400)
     link_rotate_with_prism: bool = True
     force_prism_for_mh: bool = False
-    macro_database_path: str = Field(
-        default_factory=lambda: str(
-            Path.home()
-            / "Library"
-            / "Application Support"
-            / "Pioneer"
-            / "rekordbox6"
-            / "LightingDB"
-            / "macro.db3"
-        )
-    )
-
-
+    macro_database_path: str = ""
+    rekordbox_lighting_path: str = ""
+    rekordbox_fixture_database_path: str = ""
 class SceneReference(BaseModel):
     """Référence d'une macro disponible au chargement."""
 
@@ -187,7 +189,7 @@ class FixturePlacementPayload(BaseModel):
     pan_center: float = 127.0
     pan_max: float = 540.0
     tilt_center: float = 127.0
-    tilt_max: float = 540.0
+    tilt_max: float = 180.0
     pan_limit_min: float = 0.0
     pan_limit_max: float = 255.0
     tilt_limit_min: float = 0.0

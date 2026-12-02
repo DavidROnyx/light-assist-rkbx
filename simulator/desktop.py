@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -16,14 +17,23 @@ import uvicorn
 import webview
 
 from simulator.backend.app import create_app
+from simulator.backend.runtime_paths import (
+    ApplicationDataPaths,
+    user_support_directory,
+)
+from simulator.backend.storage import configured_data_directory
 
 APP_NAME = "Light Assist RKBX"
-APP_SUPPORT_DIRECTORY = "LightAssistRKBX"
 MACRO_PATH_ENVIRONMENT_VARIABLE = "RBLG_MACRO_PATH"
 
 
 class DesktopApi:
     """Pont minimal donnant au frontend accès aux dialogues natifs."""
+
+    def __init__(self) -> None:
+        self.address = ""
+        self.detached_3d_window = None
+        self._detached_3d_open = False
 
     def choose_macro_source(self, source_type: str) -> str | None:
         window = webview.windows[0]
@@ -49,10 +59,59 @@ class DesktopApi:
             return None
         return str(result[0] if isinstance(result, (list, tuple)) else result)
 
+    def open_directory(self, path: str) -> None:
+        directory = Path(path).expanduser()
+        if not directory.is_dir():
+            raise ValueError("Répertoire introuvable")
+        if sys.platform == "win32":
+            os.startfile(directory)  # type: ignore[attr-defined]
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", str(directory)])
+        else:
+            subprocess.Popen(["xdg-open", str(directory)])
+
     def quit_application(self) -> None:
         """Ferme la fenêtre principale à la demande du menu."""
 
         webview.windows[0].destroy()
+
+    def open_detached_3d(self) -> bool:
+        """Ouvre la vue 3D dans une vraie fenêtre native pywebview.
+
+        WKWebView ne crée volontairement aucune fenêtre pour ``window.open``.
+        Le pont natif est donc indispensable dans le bundle macOS.
+        """
+
+        if self._detached_3d_open:
+            return True
+        if not self.address:
+            return False
+        window = webview.create_window(
+            "3D view",
+            f"{self.address}/?detached3d=1",
+            js_api=self,
+            width=1100,
+            height=750,
+            min_size=(640, 420),
+            background_color="#101725",
+        )
+        self.detached_3d_window = window
+        self._detached_3d_open = True
+
+        def closed() -> None:
+            self._detached_3d_open = False
+            self.detached_3d_window = None
+
+        window.events.closed += closed
+        return True
+
+    def close_detached_3d(self) -> None:
+        window = self.detached_3d_window
+        if window is not None and self._detached_3d_open:
+            window.destroy()
+
+    def detached_3d_is_open(self) -> bool:
+        return self._detached_3d_open
 
 
 def main() -> None:
@@ -60,21 +119,19 @@ def main() -> None:
 
     resources = _resource_root()
     scene_root = _scene_root(resources)
-    placement_path = _placement_path(resources)
-    preferences_path = _preferences_path()
     support_directory = _support_directory()
+    location_path = support_directory / "storage-location.json"
+    data_directory = configured_data_directory(location_path)
+    _migrate_legacy_data(resources, support_directory, data_directory)
     port = _available_port()
     server = uvicorn.Server(
         uvicorn.Config(
             create_app(
                 scene_root=scene_root,
-                placement_path=placement_path,
-                preferences_path=preferences_path,
-                dmx_interface_path=support_directory / "dmx-interface.json",
-                dmx_patch_path=support_directory / "dmx-patch.json",
-                fixture_profiles_path=support_directory / "fixtures",
+                data_root=data_directory,
+                storage_location_path=location_path,
             ),
-            host="127.0.0.1",
+            host="0.0.0.0",
             port=port,
             log_level="warning",
             access_log=False,
@@ -90,10 +147,12 @@ def main() -> None:
     address = f"http://127.0.0.1:{port}"
     _wait_until_ready(address, server_thread)
 
+    desktop_api = DesktopApi()
+    desktop_api.address = address
     webview.create_window(
         APP_NAME,
         address,
-        js_api=DesktopApi(),
+        js_api=desktop_api,
         width=1440,
         height=900,
         min_size=(1050, 680),
@@ -137,18 +196,37 @@ def _preferences_path() -> Path:
 
 
 def _support_directory() -> Path:
-    if sys.platform == "win32":
-        local_app_data = os.environ.get("LOCALAPPDATA")
-        base = (
-            Path(local_app_data)
-            if local_app_data
-            else Path.home() / "AppData" / "Local"
-        )
-    else:
-        base = Path.home() / "Library" / "Application Support"
-    support = base / APP_SUPPORT_DIRECTORY
+    support = user_support_directory()
     support.mkdir(parents=True, exist_ok=True)
     return support
+
+
+def _migrate_legacy_data(resources: Path, support: Path, data_root: Path) -> None:
+    """Copie une seule fois les réglages antérieurs vers la nouvelle racine."""
+
+    paths = ApplicationDataPaths(data_root)
+    paths.initialise()
+    files = {
+        support / "placement.json": paths.config / "placement.json",
+        support / "preferences.json": paths.config / "preferences.json",
+        support / "dmx-interface.json": paths.config / "dmx" / "interface.json",
+        support / "dmx-patch.json": paths.config / "dmx" / "patch.json",
+        support / ".simulator-colour-palettes.json": (
+            paths.config / "colour-palettes.json"
+        ),
+        resources / "data" / ".simulator-placement.json": paths.config / "placement.json",
+    }
+    for source, destination in files.items():
+        if destination.exists() or not source.is_file():
+            continue
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        temporary = destination.with_suffix(destination.suffix + ".tmp")
+        shutil.copy2(source, temporary)
+        temporary.replace(destination)
+    legacy_profiles = support / "fixtures"
+    destination_profiles = paths.config / "assets" / "fixtures"
+    if legacy_profiles.is_dir():
+        shutil.copytree(legacy_profiles, destination_profiles, dirs_exist_ok=True)
 
 
 def _webview_backend() -> str:

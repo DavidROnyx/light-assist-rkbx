@@ -52,10 +52,10 @@ def visual_rig_payload(
             },
         }
     current = {item.fixture_id: item for item in placements.profile.fixtures}
-    trusses = tuple(
+    scenic_objects = tuple(
         item
         for item in placements.profile.fixtures
-        if item.fixture_id.startswith("truss-")
+        if item.fixture_id.startswith(("truss-", "dj-stand-"))
     )
     counters: dict[str, int] = {}
     physical_placements: list[FixturePlacement] = []
@@ -98,7 +98,7 @@ def visual_rig_payload(
                 "channel_count": entry.channel_count,
             }
         )
-    synced = PlacementProfile(fixtures=(*physical_placements, *trusses))
+    synced = PlacementProfile(fixtures=(*physical_placements, *scenic_objects))
     if synced != placements.profile:
         placements.save(synced)
     return {

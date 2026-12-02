@@ -65,7 +65,7 @@ VSVersionInfo(
 "@
 Set-Content -Path $VersionFile -Value $VersionResource -Encoding UTF8
 
-foreach ($Required in @("simulator\frontend\vendor\three\three.module.js", "images\RekordLight.icns", "Gobos\all.svg")) {
+foreach ($Required in @("simulator\frontend\vendor\three\three.module.js", "3D models\pioneer.glb", "images\RekordLight.icns", "Gobos\all.svg")) {
     if (-not (Test-Path $Required)) { throw "Required resource is missing: $Required" }
 }
 
@@ -78,6 +78,7 @@ $Arguments = @(
     "--add-data", "simulator\frontend;simulator\frontend",
     "--add-data", "images;images",
     "--add-data", "Gobos;Gobos",
+    "--add-data", "3D models;3D models",
     "--copy-metadata", "light-assist-rkbx",
     "--collect-all", "webview",
     "--hidden-import", "webview.platforms.winforms",

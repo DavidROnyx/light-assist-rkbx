@@ -1,6 +1,6 @@
 import { openPlaybackSocket, pause, play, seek, stop } from "./api.js?v=20260724-2";
 
-export function createPlayback({ getBpm, onFrame, onConnectionChange }) {
+export function createPlayback({ getBpm, onFrame, onConnectionChange, transport = { openPlaybackSocket, play, pause, stop, seek } }) {
   let socket;
   let reconnectTimer;
   let connectionId = 0;
@@ -8,7 +8,7 @@ export function createPlayback({ getBpm, onFrame, onConnectionChange }) {
     window.clearTimeout(reconnectTimer);
     const activeConnection = ++connectionId;
     socket?.close();
-    socket = openPlaybackSocket({
+    socket = transport.openPlaybackSocket({
       bpm: getBpm(),
       fps: 30,
       onFrame: (frame) => {
@@ -28,10 +28,10 @@ export function createPlayback({ getBpm, onFrame, onConnectionChange }) {
       window.clearTimeout(reconnectTimer);
       reconnectTimer = window.setTimeout(connect, 120);
     },
-    async play(speed, loop) { await play(speed, loop); connect(); },
-    pause,
-    stop,
-    seek,
+    async play(speed, loop, selection) { await transport.play(speed, loop, selection); connect(); },
+    pause: transport.pause,
+    stop: transport.stop,
+    seek: transport.seek,
     reconnect: connect,
     close() {
       window.clearTimeout(reconnectTimer);

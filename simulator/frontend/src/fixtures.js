@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
@@ -24,6 +25,9 @@ export function createFixtures(scene, placements = [], definitions = []) {
   placements
     .filter((placement) => placement.fixture_id.startsWith("truss-"))
     .forEach((placement) => addTrussFixture(scene, fixtures, placement));
+  placements
+    .filter((placement) => placement.fixture_id.startsWith("dj-stand-"))
+    .forEach((placement) => addDjStandFixture(scene, fixtures, placement));
   return fixtures;
 }
 
@@ -33,7 +37,8 @@ export function projectFrame(frame, definitions = []) {
   return {
     ...frame,
     fixtures: definitions.map((definition) => {
-      const source = sources.get(definition.source_fixture_id);
+      const source = sources.get(definition.fixture_id)
+        || sources.get(definition.source_fixture_id);
       return {
         ...(source || inactiveFixtureState(definition)),
         fixture_id: definition.fixture_id,
@@ -89,6 +94,23 @@ export function removeTrussFixture(fixtures, fixtureId) {
   geometries.forEach((geometry) => geometry.dispose());
   materials.forEach((material) => material.dispose());
   fixtures.delete(fixtureId);
+}
+
+export function addDjStandFixture(scene, fixtures, placement) {
+  if (fixtures.has(placement.fixture_id)) return fixtures.get(placement.fixture_id);
+  const fixture = createDjStand();
+  fixture.id = placement.fixture_id;
+  fixture.root.userData.fixtureId = placement.fixture_id;
+  applyPlacement(fixture, placement);
+  scene.add(fixture.root);
+  fixtures.set(placement.fixture_id, fixture);
+  return fixture;
+}
+
+export function removeDjStandFixture(fixtures, fixtureId) {
+  const fixture = fixtures.get(fixtureId);
+  if (!fixture || fixture.type !== "dj_stand") return;
+  removeFixture(fixtures, fixtureId);
 }
 
 export function removeFixture(fixtures, fixtureId) {
@@ -157,7 +179,7 @@ export function updateFixtureMechanics(fixtures, elapsedSeconds) {
 
 export function updateFixtureEditMode(fixtures, enabled, selectedFixtureId) {
   for (const [fixtureId, fixture] of fixtures) {
-    if (fixture.type === "truss") continue;
+    if (fixture.type === "truss" || fixture.type === "dj_stand") continue;
     if (fixture.type === "moving_head" && (!enabled || fixtureId !== selectedFixtureId)) {
       fixture.manualPanTilt = undefined;
     }
@@ -227,6 +249,7 @@ export function applyPlacement(fixture, placement) {
     rebuildTruss(fixture);
     return;
   }
+  if (fixture.type === "dj_stand") return;
   const rayGeometryChanged = fixture.rayCount !== (placement.ray_count ?? 24)
     || fixture.beamLength !== (placement.beam_length ?? 9)
     || fixture.beamDensity !== (placement.beam_density ?? 50);
@@ -240,7 +263,7 @@ export function applyPlacement(fixture, placement) {
   fixture.panCenter = placement.pan_center ?? 127;
   fixture.panMax = placement.pan_max ?? 540;
   fixture.tiltCenter = placement.tilt_center ?? 127;
-  fixture.tiltMax = placement.tilt_max ?? 540;
+  fixture.tiltMax = placement.tilt_max ?? 180;
   fixture.panLimitMin = placement.pan_limit_min ?? 0;
   fixture.panLimitMax = placement.pan_limit_max ?? 255;
   fixture.tiltLimitMin = placement.tilt_limit_min ?? 0;
@@ -275,7 +298,11 @@ export function applyPlacement(fixture, placement) {
 
 export function previewMovingHead(fixture, panDmx, tiltDmx) {
   if (!fixture || fixture.type !== "moving_head") return;
-  const pan = dmxToMechanical(panDmx, fixture.panCenter, fixture.panMax)
+  // The 3D model's positive Y rotation is opposite to the PAN convention used
+  // by the physical fixtures. Keep that renderer detail invisible to users:
+  // an unchecked "Invert PAN" follows the normal fixture direction.
+  const visualPanDmx = fixture.invertPan ? panDmx : 255 - panDmx;
+  const pan = dmxToMechanical(visualPanDmx, fixture.panCenter, fixture.panMax)
     + fixture.panOffset;
   const tilt = dmxToMechanical(tiltDmx, fixture.tiltCenter, fixture.tiltMax)
     + fixture.tiltOffset;
@@ -288,6 +315,129 @@ export function previewMovingHead(fixture, panDmx, tiltDmx) {
   fixture.head.rotation.x = THREE.MathUtils.degToRad(tilt);
 }
 
+/**
+ * Calcule les commandes DMX qui font converger plusieurs lyres vers le même
+ * point du sol. Le point cible est l'intersection avec le sol du faisceau de
+ * référence commandé par PAN/TILT. Le solveur réutilise exactement la chaîne
+ * de transformations de la vue 3D (placement, montage, centres et inversions).
+ */
+export function aimMovingHeadsAtCommonGroundTarget(
+  fixtureMap,
+  definitions,
+  logicalFixtureIds,
+  referencePan,
+  referenceTilt,
+  bounds = {},
+) {
+  const logicalIds = new Set(logicalFixtureIds);
+  const candidates = definitions
+    .filter((definition) => logicalIds.has(definition.source_fixture_id || definition.fixture_id))
+    .map((definition) => fixtureMap.get(definition.fixture_id))
+    .filter((fixture) => fixture?.type === "moving_head");
+  if (!candidates.length) return {};
+  const representatives = new Map();
+  candidates.forEach((fixture) => {
+    const logicalId = fixture.definition?.source_fixture_id || fixture.id;
+    if (!representatives.has(logicalId)) representatives.set(logicalId, fixture);
+  });
+  const centre = [...representatives.values()].reduce((sum, fixture) => {
+    fixture.root.updateMatrixWorld(true);
+    const position = fixture.beamOrientation.getWorldPosition(new THREE.Vector3());
+    return sum.add(position);
+  }, new THREE.Vector3()).multiplyScalar(1 / representatives.size);
+  const reference = [...representatives.values()].reduce((closest, fixture) => {
+    const position = fixture.beamOrientation.getWorldPosition(new THREE.Vector3());
+    return !closest || position.distanceToSquared(centre) < closest.distance
+      ? { fixture, distance: position.distanceToSquared(centre) }
+      : closest;
+  }, null)?.fixture;
+  const referenceRay = movingHeadWorldRay(reference, referencePan, referenceTilt);
+  const groundDistance = Math.abs(referenceRay.direction.y) > 1e-5
+    ? (0 - referenceRay.origin.y) / referenceRay.direction.y
+    : -1;
+  const target = groundDistance > 0
+    ? referenceRay.origin.clone().addScaledVector(referenceRay.direction, groundDistance)
+    : new THREE.Vector3(
+      referenceRay.origin.x + referenceRay.direction.x * 10,
+      0,
+      referenceRay.origin.z + referenceRay.direction.z * 10,
+    );
+  const minimumPan = Number(bounds.pan_min ?? 0);
+  const maximumPan = Number(bounds.pan_max ?? 255);
+  const minimumTilt = Number(bounds.tilt_min ?? 0);
+  const maximumTilt = Number(bounds.tilt_max ?? 255);
+  const result = {};
+  representatives.forEach((fixture, logicalId) => {
+    result[logicalId] = solveMovingHeadTarget(
+      fixture,
+      target,
+      { pan: referencePan, tilt: referenceTilt },
+      { minimumPan, maximumPan, minimumTilt, maximumTilt },
+    );
+  });
+  return result;
+}
+
+function movingHeadWorldRay(fixture, panDmx, tiltDmx) {
+  const previousPan = fixture.pan.rotation.y;
+  const previousTilt = fixture.head.rotation.x;
+  const limitedPan = mapDmxToLimits(panDmx, fixture.panLimitMin, fixture.panLimitMax);
+  const limitedTilt = mapDmxToLimits(tiltDmx, fixture.tiltLimitMin, fixture.tiltLimitMax);
+  const visualPan = fixture.invertPan ? limitedPan : 255 - limitedPan;
+  const visualTilt = fixture.invertTilt ? 255 - limitedTilt : limitedTilt;
+  fixture.pan.rotation.y = THREE.MathUtils.degToRad(
+    dmxToMechanical(visualPan, fixture.panCenter, fixture.panMax) + fixture.panOffset,
+  );
+  fixture.head.rotation.x = THREE.MathUtils.degToRad(
+    dmxToMechanical(visualTilt, fixture.tiltCenter, fixture.tiltMax) + fixture.tiltOffset,
+  );
+  fixture.root.updateMatrixWorld(true);
+  const origin = fixture.beamOrientation.getWorldPosition(new THREE.Vector3());
+  const direction = new THREE.Vector3(0, -1, 0)
+    .transformDirection(fixture.beamOrientation.matrixWorld)
+    .normalize();
+  fixture.pan.rotation.y = previousPan;
+  fixture.head.rotation.x = previousTilt;
+  fixture.root.updateMatrixWorld(true);
+  return { origin, direction };
+}
+
+function solveMovingHeadTarget(fixture, target, initial, bounds) {
+  const score = (pan, tilt) => {
+    const ray = movingHeadWorldRay(fixture, pan, tilt);
+    const expected = target.clone().sub(ray.origin).normalize();
+    return 1 - THREE.MathUtils.clamp(ray.direction.dot(expected), -1, 1);
+  };
+  let best = {
+    pan: THREE.MathUtils.clamp(initial.pan, bounds.minimumPan, bounds.maximumPan),
+    tilt: THREE.MathUtils.clamp(initial.tilt, bounds.minimumTilt, bounds.maximumTilt),
+  };
+  let bestScore = score(best.pan, best.tilt);
+  const panSpan = bounds.maximumPan - bounds.minimumPan;
+  const tiltSpan = bounds.maximumTilt - bounds.minimumTilt;
+  for (let panIndex = 0; panIndex <= 12; panIndex += 1) {
+    const pan = bounds.minimumPan + panSpan * panIndex / 12;
+    for (let tiltIndex = 0; tiltIndex <= 12; tiltIndex += 1) {
+      const tilt = bounds.minimumTilt + tiltSpan * tiltIndex / 12;
+      const candidateScore = score(pan, tilt);
+      if (candidateScore < bestScore) { best = { pan, tilt }; bestScore = candidateScore; }
+    }
+  }
+  for (const ratio of [1 / 12, 1 / 24, 1 / 48, 1 / 96, 1 / 192]) {
+    const panStep = Math.max(.25, panSpan * ratio);
+    const tiltStep = Math.max(.25, tiltSpan * ratio);
+    for (const panDelta of [-panStep, 0, panStep]) {
+      for (const tiltDelta of [-tiltStep, 0, tiltStep]) {
+        const pan = THREE.MathUtils.clamp(best.pan + panDelta, bounds.minimumPan, bounds.maximumPan);
+        const tilt = THREE.MathUtils.clamp(best.tilt + tiltDelta, bounds.minimumTilt, bounds.maximumTilt);
+        const candidateScore = score(pan, tilt);
+        if (candidateScore < bestScore) { best = { pan, tilt }; bestScore = candidateScore; }
+      }
+    }
+  }
+  return { pan: Math.round(best.pan * 10) / 10, tilt: Math.round(best.tilt * 10) / 10 };
+}
+
 export function clearMovingHeadPreview(fixture) {
   if (!fixture || fixture.type !== "moving_head") return;
   fixture.manualPanTilt = undefined;
@@ -295,22 +445,21 @@ export function clearMovingHeadPreview(fixture) {
 }
 
 function applyMovingHeadTarget(fixture, state) {
-  const pan = fixture.invertPan ? 255 - state.pan : state.pan;
-  const tilt = fixture.invertTilt ? 255 - state.tilt : state.tilt;
-  fixture.targetPan = applyDmxLimits(
-    pan,
-    fixture.panCenter,
-    fixture.panMax,
-    fixture.panLimitMin,
-    fixture.panLimitMax,
-  ) + fixture.panOffset;
-  fixture.targetTilt = applyDmxLimits(
-    tilt,
-    fixture.tiltCenter,
-    fixture.tiltMax,
-    fixture.tiltLimitMin,
-    fixture.tiltLimitMax,
-  ) + fixture.tiltOffset;
+  const limitedPan = state.ignore_pan_tilt_limits
+    ? THREE.MathUtils.clamp(state.pan, 0, 255)
+    : mapDmxToLimits(state.pan, fixture.panLimitMin, fixture.panLimitMax);
+  const limitedTilt = state.ignore_pan_tilt_limits
+    ? THREE.MathUtils.clamp(state.tilt, 0, 255)
+    : mapDmxToLimits(state.tilt, fixture.tiltLimitMin, fixture.tiltLimitMax);
+  // Compensate the Three.js/model PAN convention after applying the physical
+  // DMX limits. This keeps 3D and physical output identical for asymmetric
+  // placement ranges as well.
+  const pan = fixture.invertPan ? limitedPan : 255 - limitedPan;
+  const tilt = fixture.invertTilt ? 255 - limitedTilt : limitedTilt;
+  fixture.targetPan = dmxToMechanical(pan, fixture.panCenter, fixture.panMax)
+    + fixture.panOffset;
+  fixture.targetTilt = dmxToMechanical(tilt, fixture.tiltCenter, fixture.tiltMax)
+    + fixture.tiltOffset;
 }
 
 function createFixture(type) {
@@ -496,7 +645,7 @@ function createFixture(type) {
     panCenter: 127,
     panMax: 540,
     tiltCenter: 127,
-    tiltMax: 540,
+    tiltMax: 180,
     panLimitMin: 0,
     panLimitMax: 255,
     tiltLimitMin: 0,
@@ -534,6 +683,121 @@ function createTruss() {
     emitterMaterial: material,
     trussGroup,
     trussMaterial: material,
+    beamLength: 3,
+  };
+}
+
+function createDjStand() {
+  const root = new THREE.Group();
+  const mounting = new THREE.Group();
+  const beamOrientation = new THREE.Group();
+  const standGroup = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({
+    color: 0xc5ccd4,
+    metalness: 0.92,
+    roughness: 0.24,
+  });
+  const panel = new THREE.MeshStandardMaterial({
+    color: 0x111722,
+    metalness: 0.12,
+    roughness: 0.7,
+  });
+  root.add(mounting);
+  mounting.add(standGroup, beamOrientation);
+
+  const width = 3.2 * 1.25;
+  const height = 1.35 * 1.3 * 1.25;
+  const depth = 0.72 * 1.3 * 1.2 * 1.25;
+  const halfWidth = width / 2;
+  const halfDepth = depth / 2;
+  const tube = 0.035;
+  const rod = (a, b, radius = tube) => standGroup.add(createRod(a, b, radius, metal));
+
+  for (const z of [-halfDepth, halfDepth]) {
+    rod(new THREE.Vector3(-halfWidth, 0, z), new THREE.Vector3(-halfWidth, height, z));
+    rod(new THREE.Vector3(halfWidth, 0, z), new THREE.Vector3(halfWidth, height, z));
+    rod(new THREE.Vector3(-halfWidth, height, z), new THREE.Vector3(halfWidth, height, z));
+    rod(new THREE.Vector3(-halfWidth, 0, z), new THREE.Vector3(halfWidth, 0, z));
+    if (z === halfDepth) {
+      for (let section = 0; section < 4; section += 1) {
+        const x1 = -halfWidth + section * width / 4;
+        const x2 = -halfWidth + (section + 1) * width / 4;
+        rod(new THREE.Vector3(x1, 0, z), new THREE.Vector3(x2, height, z), 0.022);
+        rod(new THREE.Vector3(x1, height, z), new THREE.Vector3(x2, 0, z), 0.022);
+      }
+    }
+  }
+  for (const x of [-halfWidth, halfWidth]) {
+    rod(new THREE.Vector3(x, 0, -halfDepth), new THREE.Vector3(x, 0, halfDepth));
+    rod(new THREE.Vector3(x, height, -halfDepth), new THREE.Vector3(x, height, halfDepth));
+  }
+
+  const shelf = new THREE.Mesh(new THREE.BoxGeometry(width, 0.08, depth), panel);
+  shelf.position.y = height - 0.08;
+  standGroup.add(shelf);
+  const panelSize = 1.55 * 1.25;
+  const panelCentreY = (height - 0.08) / 2;
+  const frontPanel = new THREE.Mesh(new THREE.BoxGeometry(panelSize, panelSize, 0.055), panel);
+  frontPanel.position.set(0, panelCentreY, halfDepth + 0.02);
+  standGroup.add(frontPanel);
+
+  const logoMaterial = new THREE.MeshBasicMaterial({
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  new THREE.TextureLoader().load("/images/rect1-sombre.png", (texture) => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    logoMaterial.map = texture;
+    logoMaterial.needsUpdate = true;
+  });
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(panelSize, panelSize), logoMaterial);
+  logo.position.set(0, panelCentreY, halfDepth + 0.052);
+  standGroup.add(logo);
+
+  // The source GLB has its own real-world scale and origin. Fit it from its
+  // measured bounds so the complete deck always remains on the tablet.
+  new GLTFLoader().load(
+    "/3d-models/pioneer.glb",
+    ({ scene }) => {
+      scene.rotation.y += Math.PI;
+      const bounds = new THREE.Box3().setFromObject(scene);
+      const size = bounds.getSize(new THREE.Vector3());
+      if (size.x <= 0 || size.y <= 0 || size.z <= 0) return;
+
+      const originalFit = Math.min((width * 0.82) / size.x, (depth * 0.78) / size.z);
+      const scale = Math.min(
+        originalFit * 1.25,
+        (width * 0.96) / size.x,
+        (depth * 0.96) / size.z,
+      );
+      scene.scale.setScalar(scale);
+
+      const fittedBounds = new THREE.Box3().setFromObject(scene);
+      const centre = fittedBounds.getCenter(new THREE.Vector3());
+      scene.position.x -= centre.x;
+      scene.position.z -= centre.z;
+      scene.position.y += height - fittedBounds.min.y;
+      standGroup.add(scene);
+    },
+    undefined,
+    (error) => console.warn("Unable to load the DJ deck model", error),
+  );
+
+  return {
+    id: "",
+    type: "dj_stand",
+    root,
+    mounting,
+    beamOrientation,
+    beamParent: beamOrientation,
+    beamOrigin: new THREE.Vector3(),
+    beamOrigins: [],
+    beamAxis: "y",
+    lights: [],
+    rayMaterials: [],
+    emitterMaterial: panel,
     beamLength: 3,
   };
 }
@@ -751,18 +1015,11 @@ function dmxToMechanical(dmx, centerDmx, travelDegrees) {
   return (dmx - centerDmx) / 255 * travelDegrees;
 }
 
-function applyDmxLimits(
-  sourceDmx,
-  centerDmx,
-  travelDegrees,
-  minimumDmx,
-  maximumDmx,
-) {
+function mapDmxToLimits(sourceDmx, minimumDmx, maximumDmx) {
   const normalizedDmx = THREE.MathUtils.clamp(sourceDmx, 0, 255);
-  const mappedDmx = THREE.MathUtils.lerp(
+  return THREE.MathUtils.lerp(
     minimumDmx,
     maximumDmx,
     normalizedDmx / 255,
   );
-  return dmxToMechanical(mappedDmx, centerDmx, travelDegrees);
 }

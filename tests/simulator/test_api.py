@@ -1,6 +1,7 @@
 """Tests des routes HTTP du jalon A."""
 
 import base64
+import json
 import sqlite3
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from fastapi.testclient import TestClient
 
 import simulator.backend.api as simulator_api
 from simulator.backend.app import create_app
+from simulator.backend.dmx.interface import DmxInterfaceStore
 from simulator.backend.dmx.profiles import FixtureProfileRepository
 from tests.test_macro_database import _database
 
@@ -42,10 +44,21 @@ def test_api_health_load_and_frame(tmp_path: Path) -> None:
         "fixture_id": "par-1",
         "filename": "1-Par Light 1",
         "patch_label": "par-1",
+        "label": "PAR 1",
+        "category": "PAR",
+        "instances": [{"instance_id": "par-1", "label": "par-1"}],
         "capabilities": {"position": False, "rotate": False, "gobo": False},
-        "capability_source": "abbreviated_name",
+        "capability_source": "rekordbox_logical",
         "gobos": [],
         "colour_wheel": [],
+    }
+    mh_fixture = next(
+        fixture for fixture in debug_fixtures if fixture["fixture_id"] == "mh-1"
+    )
+    assert mh_fixture["capabilities"] == {
+        "position": True,
+        "rotate": True,
+        "gobo": True,
     }
     moving_fixture = next(
         fixture for fixture in debug_fixtures if fixture["fixture_id"] == "mh-1"
@@ -105,14 +118,16 @@ def test_macro_editor_api_rejects_invalid_document_without_overwriting_xml(
     assert client.get("/api/scenes/debug/par-1").json()["xml"] == original
 
 
-def test_macro_editor_api_persists_the_eight_fixture_groups(tmp_path: Path) -> None:
+def test_macro_editor_api_persists_the_sixteen_fixture_groups(tmp_path: Path) -> None:
     source = _macro_directory(tmp_path / "100020-Test Macro")
     client = TestClient(create_app(scene_root=tmp_path))
-    assert client.post("/api/scenes/load", json={"path": str(source)}).status_code == 200
+    assert (
+        client.post("/api/scenes/load", json={"path": str(source)}).status_code == 200
+    )
 
     groups = client.get("/api/scenes/composition/groups").json()
     assert [group["group_id"] for group in groups] == [
-        f"G{index}" for index in range(1, 9)
+        f"G{index}" for index in range(1, 17)
     ]
     groups[0] = {
         "group_id": "G1",
@@ -409,11 +424,13 @@ def test_group_colours_are_listed_by_macro_and_fixture(tmp_path: Path) -> None:
             "phase": "INTRO",
         }
     ]
+    assert len(payload["fixtures"]) == 25
     assert payload["fixtures"][0] == {
-        "fixture_id": "mh-1",
-        "category": "MH",
-        "label": "MH 1",
+        "fixture_id": "par-1",
+        "category": "PAR",
+        "label": "PAR 1",
     }
+    assert any(fixture["fixture_id"] == "effect-1" for fixture in payload["fixtures"])
     assert {usage["hex"] for usage in payload["usages"]} == {
         "#FF0000",
         "#0000FF",
@@ -505,8 +522,8 @@ def test_rekordbox_source_uses_the_standard_database_before_file_selection(
     database = _database(tmp_path / "macro.db3")
     monkeypatch.setattr(
         simulator_api,
-        "DEFAULT_REKORDBOX_DATABASE_PATH",
-        database,
+        "detect_rekordbox_paths",
+        lambda: type("Paths", (), {"macro_database": database})(),
     )
     client = TestClient(create_app(scene_root=tmp_path / "empty"))
 
@@ -523,8 +540,10 @@ def test_rekordbox_source_reports_when_standard_database_is_missing(
 
     monkeypatch.setattr(
         simulator_api,
-        "DEFAULT_REKORDBOX_DATABASE_PATH",
-        tmp_path / "missing.db3",
+        "detect_rekordbox_paths",
+        lambda: type(
+            "Paths", (), {"macro_database": tmp_path / "missing.db3"}
+        )(),
     )
     client = TestClient(create_app(scene_root=tmp_path / "empty"))
 
@@ -645,7 +664,12 @@ def test_frontend_resolves_three_and_orbit_controls_from_one_import_map(
     assert "Importer les macros Rekordbox [macro.db3]" in index.text
     assert 'id="about-dialog"' in index.text
     assert 'data-setup-tab="interface"' in index.text
+    assert 'data-setup-tab="composer"' not in index.text
     assert 'data-setup-tab="patching"' in index.text
+    assert 'data-setup-tab="fixture-grouping"' in index.text
+    assert 'id="setup-fixture-grouping-selection"' in index.text
+    assert 'id="setup-fixture-grouping-assign"' in index.text
+    assert 'id="setup-fixture-grouping-delete"' in index.text
     assert 'id="dmx-interface-type"' in index.text
     assert 'value="enttec_dmx_usb_pro"' in index.text
     assert 'id="dmx-profile-import"' not in index.text
@@ -771,10 +795,17 @@ def test_preferences_are_persisted_outside_the_webview_origin(tmp_path: Path) ->
         "link_rotate_with_prism": False,
         "force_prism_for_mh": True,
         "macro_database_path": str(tmp_path / "LightingDB" / "macro.db3"),
+        "rekordbox_lighting_path": "",
+        "rekordbox_fixture_database_path": "",
         "show_xml_button": False,
         "show_dmx_button": True,
         "show_dmx_dimmer_button": False,
         "show_direct_control_panel": True,
+        "remote_display_enabled": True,
+        "show_osc_button": True,
+        "osc_enabled": False,
+        "osc_listen_ip": "127.0.0.1",
+        "osc_listen_port": 4460,
     }
 
     response = client.put("/api/preferences", json=preferences)
@@ -785,6 +816,74 @@ def test_preferences_are_persisted_outside_the_webview_origin(tmp_path: Path) ->
         create_app(scene_root=tmp_path, preferences_path=preferences_path)
     )
     assert restarted_client.get("/api/preferences").json() == preferences
+
+
+def test_concurrent_preferences_updates_use_distinct_temporary_files(
+    tmp_path: Path,
+) -> None:
+    preferences_path = tmp_path / "support" / "preferences.json"
+    app = create_app(scene_root=tmp_path, preferences_path=preferences_path)
+    client = TestClient(app)
+    first = client.get("/api/preferences").json()
+    second = dict(first)
+    first["language"] = "fr"
+    second["language"] = "en-US"
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        responses = list(
+            executor.map(
+                lambda payload: client.put("/api/preferences", json=payload),
+                (first, second),
+            )
+        )
+
+    assert [response.status_code for response in responses] == [200, 200]
+    assert preferences_path.is_file()
+    assert json.loads(preferences_path.read_text(encoding="utf-8"))["language"] in {
+        "fr",
+        "en-US",
+    }
+    assert list(preferences_path.parent.glob("*.tmp")) == []
+
+
+def test_detached_3d_view_has_a_stable_title(tmp_path: Path) -> None:
+    response = TestClient(create_app(scene_root=tmp_path)).get("/3d-view")
+
+    assert response.status_code == 200
+    assert "<title>3D view</title>" in response.text
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_remote_display_is_gated_and_exposes_a_local_qr_code(tmp_path: Path) -> None:
+    client = TestClient(create_app(scene_root=tmp_path))
+
+    assert client.get("/remote").status_code == 200
+    assert client.get("/api/remote/frame").status_code == 403
+    preferences = client.get("/api/preferences").json()
+    preferences["remote_display_enabled"] = True
+    assert client.put("/api/preferences", json=preferences).status_code == 200
+
+    status = client.get("/api/remote/status")
+    assert status.status_code == 200
+    assert status.json()["enabled"] is True
+    assert status.json()["url"].endswith("/remote")
+    assert client.get("/api/remote/frame").json() == {"frame": None}
+    qrcode = client.get("/api/remote/qrcode")
+    assert qrcode.status_code == 200
+    assert qrcode.headers["content-type"].startswith("image/svg+xml")
+
+
+def test_remote_websocket_is_rejected_when_remote_display_is_disabled(
+    tmp_path: Path,
+) -> None:
+    client = TestClient(create_app(scene_root=tmp_path))
+
+    with client.websocket_connect("/ws/remote?fps=60") as websocket:
+        assert websocket.receive_json() == {
+            "detail": "Remote display is disabled"
+        }
 
 
 def test_dmx_api_persists_a_valid_patch_with_an_internal_profile(
@@ -933,37 +1032,40 @@ def test_macro_editor_track_capabilities_prefer_physical_patch_over_short_name(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwC"
         "AAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
     )
-    assert client.put(
-        "/api/dmx/patch/gobos/logical-par/2/2",
-        content=image,
-        headers={"Content-Type": "image/png"},
-    ).status_code == 200
-    assert client.post("/api/scenes/load", json={"path": str(source)}).status_code == 200
+    assert (
+        client.put(
+            "/api/dmx/patch/gobos/logical-par/2/2",
+            content=image,
+            headers={"Content-Type": "image/png"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post("/api/scenes/load", json={"path": str(source)}).status_code == 200
+    )
 
     fixtures = {
         fixture["fixture_id"]: fixture
         for fixture in client.get("/api/scenes/debug").json()
     }
     assert fixtures["mh-1"]["capabilities"] == {
-        "position": False,
-        "rotate": False,
-        "gobo": False,
-    }
-    assert fixtures["par-1"]["capabilities"] == {
         "position": True,
         "rotate": True,
         "gobo": True,
     }
-    assert fixtures["mh-1"]["capability_source"] == "physical_patch"
-    assert fixtures["par-1"]["capability_source"] == "physical_patch"
+    assert fixtures["par-1"]["capabilities"] == {
+        "position": False,
+        "rotate": False,
+        "gobo": False,
+    }
+    assert fixtures["mh-1"]["capability_source"] == "rekordbox_logical"
+    assert fixtures["par-1"]["capability_source"] == "rekordbox_logical"
     assert fixtures["par-1"]["gobos"][0]["value"] == 10
     assert fixtures["par-1"]["gobos"][0]["label"] == "Gobo 1"
     assert fixtures["par-1"]["gobos"][0]["image_url"].startswith(
         "/api/dmx/patch/gobos/logical-par/2/2?v="
     )
-    assert fixtures["par-1"]["colour_wheel"] == [
-        {"hex": "#FF0000", "name": "Red"}
-    ]
+    assert fixtures["par-1"]["colour_wheel"] == [{"hex": "#FF0000", "name": "Red"}]
 
 
 def test_dmx_api_uploads_and_removes_an_image_for_each_gobo_slot(
@@ -1146,6 +1248,25 @@ def test_dmx_output_is_disabled_by_default_and_invalid_patch_is_rejected(
     response = client.put("/api/dmx/patch", json=invalid)
     assert response.status_code == 400
     assert "indisponible" in response.json()["detail"]
+
+
+def test_dmx_interface_save_reports_storage_errors_as_json(
+    tmp_path: Path, monkeypatch
+) -> None:
+    client = TestClient(create_app(scene_root=tmp_path))
+    configuration = client.get("/api/dmx/interfaces").json()
+
+    def fail_save(self, config):
+        raise PermissionError("lecture seule")
+
+    monkeypatch.setattr(DmxInterfaceStore, "save", fail_save)
+    response = client.put("/api/dmx/interface", json=configuration)
+
+    assert response.status_code == 500
+    assert response.headers["content-type"].startswith("application/json")
+    assert response.json()["detail"] == (
+        "Impossible d'enregistrer la configuration DMX : lecture seule"
+    )
 
 
 def test_artnet_connection_test_sends_a_safe_blackout_packet(

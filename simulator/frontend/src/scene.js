@@ -15,6 +15,90 @@ export function createStage(container) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 2, 0);
   controls.enableDamping = true;
+  const cameraPositionCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(15, 10, 20),
+    new THREE.Vector3(3, 7.5, 18),
+    new THREE.Vector3(-15, 8, 16),
+    new THREE.Vector3(-9, 6.5, 1),
+    new THREE.Vector3(-6, 4.5, -7.5),
+    new THREE.Vector3(0, 5.5, -8.7),
+    new THREE.Vector3(7, 5.5, -6.5),
+    new THREE.Vector3(9, 7, 2),
+    new THREE.Vector3(7, 3.3, 8),
+    new THREE.Vector3(0, 2.8, 7),
+    new THREE.Vector3(-12, 7, 15),
+  ], true, "catmullrom", 0.38);
+  const cameraTargetCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 2.6, -2.5),
+    new THREE.Vector3(0, 0.55, -1),
+    new THREE.Vector3(0, 0.75, -2),
+    new THREE.Vector3(0, 3.2, -5),
+    new THREE.Vector3(0, 3.3, -3),
+    new THREE.Vector3(0, 2.5, 1.5),
+    new THREE.Vector3(0, 3, -3),
+    new THREE.Vector3(0, 2.3, -3),
+    new THREE.Vector3(0, 1.4, 2.5),
+    new THREE.Vector3(0, 1.2, 3.2),
+    new THREE.Vector3(0, 2, -1),
+  ], true, "catmullrom", 0.42);
+  const CAMERA_TRANSITION_MS = 2600;
+  const CAMERA_TOUR_MS = 76000;
+  let cameraAnimation;
+  let onCameraAnimationChange = () => {};
+
+  function setCameraAnimation(active) {
+    const enabled = Boolean(active);
+    if (enabled === Boolean(cameraAnimation)) return;
+    if (enabled) {
+      cameraAnimation = {
+        transitionElapsed: 0,
+        tourElapsed: 0,
+        lastFrame: undefined,
+        startPosition: camera.position.clone(),
+        startTarget: controls.target.clone(),
+      };
+    } else {
+      cameraAnimation = undefined;
+    }
+    onCameraAnimationChange(enabled);
+  }
+
+  function updateCameraAnimation(now) {
+    if (!cameraAnimation) return;
+    const animation = cameraAnimation;
+    const delta = animation.lastFrame == null
+      ? 0
+      : Math.min(Math.max(now - animation.lastFrame, 0), 50);
+    animation.lastFrame = now;
+    if (animation.transitionElapsed < CAMERA_TRANSITION_MS) {
+      animation.transitionElapsed = Math.min(
+        CAMERA_TRANSITION_MS,
+        animation.transitionElapsed + delta,
+      );
+      const progress = animation.transitionElapsed / CAMERA_TRANSITION_MS;
+      const eased = progress * progress * progress * (progress * (progress * 6 - 15) + 10);
+      camera.position.lerpVectors(
+        animation.startPosition,
+        cameraPositionCurve.getPointAt(0),
+        eased,
+      );
+      controls.target.lerpVectors(
+        animation.startTarget,
+        cameraTargetCurve.getPointAt(0),
+        eased,
+      );
+      return;
+    }
+    animation.tourElapsed = (animation.tourElapsed + delta) % CAMERA_TOUR_MS;
+    const progress = animation.tourElapsed / CAMERA_TOUR_MS;
+    camera.position.copy(cameraPositionCurve.getPointAt(progress));
+    controls.target.copy(cameraTargetCurve.getPointAt(progress));
+  }
+
+  const stopCameraAnimationFromUserInput = () => setCameraAnimation(false);
+  renderer.domElement.addEventListener("pointerdown", stopCameraAnimationFromUserInput, { capture: true });
+  renderer.domElement.addEventListener("wheel", stopCameraAnimationFromUserInput, { capture: true, passive: true });
+  renderer.domElement.addEventListener("touchstart", stopCameraAnimationFromUserInput, { capture: true, passive: true });
   const transformControls = new TransformControls(camera, renderer.domElement);
   transformControls.addEventListener("dragging-changed", (event) => {
     controls.enabled = !event.value;
@@ -104,6 +188,10 @@ export function createStage(container) {
 
   function resize() {
     const { clientWidth: width, clientHeight: height } = container;
+    // Pendant un passage maximisé/plein écran, certains moteurs WebView
+    // publient brièvement une taille nulle. Redimensionner WebGL à 0×0 peut
+    // perdre le contexte graphique de la fenêtre détachée.
+    if (width < 2 || height < 2) return;
     camera.aspect = width / Math.max(height, 1);
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
@@ -117,9 +205,20 @@ export function createStage(container) {
     setWallsVisible(visible) {
       walls.visible = Boolean(visible);
     },
-    render() {
+    render(now = performance.now()) {
+      updateCameraAnimation(now);
       controls.update();
       renderer.render(scene, camera);
+    },
+    setCameraAnimation,
+    toggleCameraAnimation() {
+      setCameraAnimation(!cameraAnimation);
+    },
+    isCameraAnimating() {
+      return Boolean(cameraAnimation);
+    },
+    onCameraAnimationChange(callback) {
+      onCameraAnimationChange = typeof callback === "function" ? callback : () => {};
     },
     setSelectable(objects, callback) {
       selectable = objects;
@@ -157,7 +256,7 @@ export function createStage(container) {
         0xffa726,
       );
       fixture.mounting.add(bodyArrow);
-      if (fixture.type === "truss") {
+      if (fixture.type === "truss" || fixture.type === "dj_stand") {
         helpers = [axes, bodyArrow];
         return;
       }
