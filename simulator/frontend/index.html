@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Light Assist RKBX</title>
+    <link rel="stylesheet" href="/src/styles.css?v=20260807-94" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/three/three.module.js",
+          "three/addons/": "/vendor/three/addons/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <section id="startup-screen" class="startup-screen" aria-label="Light Assist RKBX">
+      <article>
+        <img src="/images/rect1.png" alt="Light Assist RKBX" />
+        <div>
+          <h1>Light Assist RKBX</h1>
+          <dl>
+            <div><dt>Version</dt><dd id="startup-version">1.0.0</dd></div>
+            <div><dt>Concepteur</dt><dd id="startup-designer">David ROGÉ</dd></div>
+          </dl>
+        </div>
+      </article>
+    </section>
+    <main class="application">
+      <header class="toolbar">
+        <div class="application-menu">
+          <button id="application-menu-open" class="source-link" type="button" aria-haspopup="menu" aria-expanded="false">Menu</button>
+          <div id="application-menu" role="menu" hidden>
+            <span>Fichiers</span>
+            <button id="menu-open-xml" type="button" role="menuitem">Ouvrir le dossier XML</button>
+            <button id="menu-save-xml" type="button" role="menuitem">Enregistrer tous les fichiers XML</button>
+            <button id="menu-save-xml-as" type="button" role="menuitem">Enregistrer sous…</button>
+            <button id="menu-export-rekordbox" type="button" role="menuitem">Exporter vers Rekordbox</button>
+            <button id="menu-import-rekordbox" type="button" role="menuitem">Importer depuis Rekordbox</button>
+            <span>Gérer le groupe courant</span>
+            <button id="menu-rename-group" type="button" role="menuitem">Renommer le groupe</button>
+            <button id="menu-remove-group" type="button" role="menuitem">Supprimer le groupe</button>
+            <button id="menu-assign-group" type="button" role="menuitem">Assigner le groupe à Rekordbox</button>
+            <span>Application</span>
+            <button id="menu-setup" type="button" role="menuitem">Configuration</button>
+            <button id="menu-about" type="button" role="menuitem">À propos</button>
+            <button id="menu-quit" type="button" role="menuitem">Quitter</button>
+          </div>
+        </div>
+        <label>Groupe <select id="scene-select"></select></label>
+        <nav id="phase-buttons" class="phase-buttons" aria-label="Phases"></nav>
+        <button id="dmx-connection-toggle" class="dmx-connection-toggle" type="button" disabled hidden>Connect</button>
+        <button id="setup-open" class="setup-link" type="button">Config.</button>
+        <button id="about-open" class="about-link" type="button" hidden>À propos</button>
+        <label class="language-select" aria-label="Langue">
+          <select id="language-select">
+            <option value="fr">FR</option>
+            <option value="en-US">US</option>
+            <option value="es-ES">ES</option>
+            <option value="de-DE">DE</option>
+            <option value="it-IT">IT</option>
+          </select>
+        </label>
+      </header>
+      <dialog id="setup-dialog" class="setup-dialog" aria-labelledby="setup-title">
+        <article>
+          <header>
+            <div>
+              <span class="panel-eyebrow">Préférences</span>
+              <h2 id="setup-title">Paramétrage</h2>
+            </div>
+            <button id="setup-close" type="button" aria-label="Fermer">×</button>
+          </header>
+          <nav class="setup-tabs" role="tablist" aria-label="Pages de paramétrage">
+            <button type="button" role="tab" data-setup-tab="general" aria-selected="true">Général</button>
+            <button type="button" role="tab" data-setup-tab="playback" aria-selected="false">Lecture</button>
+            <button type="button" role="tab" data-setup-tab="display" aria-selected="false">Affichage</button>
+            <button type="button" role="tab" data-setup-tab="interface" aria-selected="false">Interface</button>
+            <button type="button" role="tab" data-setup-tab="patching" aria-selected="false">Patching</button>
+            <button type="button" role="tab" data-setup-tab="direct-control" aria-selected="false">DMX Control</button>
+            <button type="button" role="tab" data-setup-tab="advanced" aria-selected="false">Avancé</button>
+          </nav>
+          <div class="setup-pages">
+            <section class="setup-general-options" data-setup-page="general" role="tabpanel">
+              <h3>Général</h3>
+              <label>Langue
+                <select id="setup-language">
+                  <option value="fr">Français</option>
+                  <option value="en-US">English (US)</option>
+                  <option value="es-ES">Español</option>
+                  <option value="de-DE">Deutsch</option>
+                  <option value="it-IT">Italiano</option>
+                </select>
+              </label>
+              <label class="setup-macro-database">
+                <span>Fichier macro.db3</span>
+                <span>
+                  <input id="setup-macro-database-path" type="text" />
+                  <button id="setup-macro-database-browse" type="button">Parcourir</button>
+                </span>
+              </label>
+            </section>
+            <section class="setup-playback-options" data-setup-page="playback" role="tabpanel" hidden>
+              <h3>Lecture</h3>
+              <label>BPM <input id="setup-bpm" type="number" min="1" max="400" /></label>
+              <label>Vitesse
+                <select id="setup-speed">
+                  <option value="0.5">0.5×</option>
+                  <option value="1">1×</option>
+                  <option value="2">2×</option>
+                </select>
+              </label>
+              <label><span>Boucle</span><input id="setup-loop" type="checkbox" /></label>
+            </section>
+            <section data-setup-page="display" role="tabpanel" hidden>
+              <h3>Affichage</h3>
+              <label class="setup-check"><input id="setup-show-xml-button" type="checkbox" /> Afficher le bouton XML</label>
+              <label class="setup-check"><input id="setup-show-dmx-button" type="checkbox" /> Afficher le bouton DMX</label>
+              <label class="setup-check"><input id="setup-show-dmx-dimmer-button" type="checkbox" /> Afficher le bouton Dimmer DMX</label>
+              <label class="setup-check"><input id="setup-show-direct-control-panel" type="checkbox" /> Afficher le panneau Direct Control</label>
+            </section>
+            <section data-setup-page="direct-control" role="tabpanel" hidden>
+              <div class="setup-section-heading"><div><h3>DMX Control</h3><p id="direct-control-venue">Charge les boutons 1 à 9 du lieu actif.</p></div></div>
+              <nav id="direct-control-buttons" class="direct-control-buttons" aria-label="Boutons DMX Control"></nav>
+              <label>Titre <input id="direct-control-name" maxlength="100"></label>
+              <label class="setup-check direct-control-enabled-filter"><input id="direct-control-enabled-only" type="checkbox"> Fixtures actives uniquement</label>
+              <div id="direct-control-fixtures" class="direct-control-fixtures"></div>
+              <footer class="direct-control-footer">
+                <output id="direct-control-message"></output>
+                <button id="direct-control-publish" type="button">Publier dans Rekordbox</button>
+              </footer>
+            </section>
+            <section data-setup-page="advanced" role="tabpanel" hidden>
+              <h3>Avancé</h3>
+              <fieldset class="gobo-prism-options">
+                <legend>Options Gobo/Prisme</legend>
+                <label>Intensité prisme
+                  <span class="input-unit prism-intensity-input"><input id="setup-prism-intensity" type="number" min="0" max="100" step="1" /><span>%</span></span>
+                </label>
+                <label>Échantillonnage prisme
+                  <span class="prism-sampling-input"><span>1/</span><input id="setup-prism-ray-step" type="number" min="1" step="1" /></span>
+                </label>
+                <label>Diffusion des rayons
+                  <span class="input-unit prism-intensity-input"><input id="setup-gobo-ray-diffusion" type="number" min="0" max="100" step="1" /><span>%</span></span>
+                </label>
+                <label>Épaisseur des rayons
+                  <span class="input-unit prism-intensity-input"><input id="setup-gobo-ray-thickness" type="number" min="10" max="400" step="5" /><span>%</span></span>
+                </label>
+                <label class="edit-switch">
+                  <span>Lier le prisme à Rotate</span>
+                  <input id="setup-link-rotate-prism" type="checkbox" />
+                  <span class="switch-track" aria-hidden="true"><span></span></span>
+                  <output>OFF</output>
+                </label>
+                <label class="edit-switch">
+                  <span>Forcer le prisme pour les lyres</span>
+                  <input id="setup-force-prism-mh" type="checkbox" />
+                  <span class="switch-track" aria-hidden="true"><span></span></span>
+                  <output>OFF</output>
+                </label>
+              </fieldset>
+            </section>
+            <section data-setup-page="interface" role="tabpanel" hidden>
+              <div class="setup-section-heading">
+                <div><h3>Interface DMX</h3><p>Configure et contrôle la sortie matérielle.</p></div>
+                <span id="dmx-interface-state" class="dmx-state">Désactivée</span>
+              </div>
+              <div class="setup-form-grid">
+                <label>Type d’interface
+                  <select id="dmx-interface-type">
+                    <option value="disabled">Sortie désactivée</option>
+                    <option value="artnet">Art-Net</option>
+                    <option value="open_dmx_usb">Open DMX USB</option>
+                    <option value="enttec_dmx_usb_pro">DMX USB Pro</option>
+                  </select>
+                </label>
+                <label>Cadence
+                  <span class="input-unit"><input id="dmx-refresh-rate" type="number" min="1" max="44" value="30" /><span>Hz</span></span>
+                </label>
+              </div>
+              <fieldset id="dmx-artnet-settings">
+                <legend>Art-Net</legend>
+                <div class="setup-form-grid">
+                  <label>Adresse IP <input id="dmx-artnet-host" value="127.0.0.1" /></label>
+                  <label>Port UDP <input id="dmx-artnet-port" type="number" min="1" max="65535" value="6454" /></label>
+                  <label>Net <input id="dmx-artnet-net" type="number" min="0" max="127" value="0" /></label>
+                  <label>Sub-Net <input id="dmx-artnet-subnet" type="number" min="0" max="15" value="0" /></label>
+                  <label>Universe <input id="dmx-artnet-universe" type="number" min="0" max="15" value="0" /></label>
+                  <label class="setup-check"><input id="dmx-artnet-broadcast" type="checkbox" /> Broadcast</label>
+                </div>
+              </fieldset>
+              <fieldset id="dmx-usb-settings" hidden>
+                <legend id="dmx-usb-legend">Open DMX USB</legend>
+                <label>Périphérique FTDI
+                  <select id="dmx-usb-device"><option value="">Aucune interface détectée</option></select>
+                </label>
+                <button id="dmx-usb-refresh" type="button">Actualiser les interfaces</button>
+              </fieldset>
+              <label class="setup-check dmx-enable"><input id="dmx-enabled" type="checkbox" /> Autoriser la sortie DMX</label>
+              <div class="setup-actions">
+                <button id="dmx-interface-save" type="button">Enregistrer</button>
+                <button id="dmx-test-connection" type="button">Tester la connexion</button>
+                <output id="dmx-interface-message" role="status"></output>
+              </div>
+            </section>
+            <section data-setup-page="patching" role="tabpanel" hidden>
+              <div class="setup-section-heading">
+                <div><h3>Patching DMX</h3><p>Associe le simulateur aux appareils physiques.</p></div>
+                <div class="dmx-import-actions">
+                  <button id="dmx-rekordbox-import" type="button">Importer le patch Rekordbox</button>
+                </div>
+              </div>
+              <div class="dmx-patch-table-wrap">
+                <table class="dmx-patch-table">
+                  <thead><tr><th>Appareil</th><th>Profil / mode</th><th>Univers</th><th>Adresse</th><th>Canaux</th><th>Actif</th><th></th></tr></thead>
+                  <tbody id="dmx-patch-entries"></tbody>
+                </table>
+                <p id="dmx-empty-patch">Aucun appareil physique patché.</p>
+              </div>
+              <div class="setup-actions">
+                <button id="dmx-patch-save" type="button">Enregistrer le patch</button>
+                <button id="dmx-patch-clear" class="danger-button" type="button">Tout supprimer</button>
+                <output id="dmx-patch-message" role="status"></output>
+              </div>
+            </section>
+          </div>
+        </article>
+      </dialog>
+      <dialog id="gobo-dialog" class="gobo-dialog" aria-labelledby="gobo-dialog-title">
+        <article>
+          <header>
+            <div>
+              <span class="panel-eyebrow">Fixture patchée</span>
+              <h2 id="gobo-dialog-title">Gobos</h2>
+              <p id="gobo-dialog-fixture"></p>
+            </div>
+            <button id="gobo-dialog-close" type="button" aria-label="Fermer">×</button>
+          </header>
+          <label class="edit-switch gobo-apply-identical">
+            <span>Appliquer à tous les appareils physiques identiques</span>
+            <input id="gobo-apply-identical" type="checkbox" />
+            <span class="switch-track" aria-hidden="true"><span></span></span>
+            <output>OFF</output>
+          </label>
+          <div id="gobo-dialog-slots" class="gobo-dialog-slots"></div>
+          <output id="gobo-dialog-message" role="status"></output>
+        </article>
+      </dialog>
+      <dialog id="source-dialog" class="source-dialog" aria-labelledby="source-title">
+        <form method="dialog">
+          <h2 id="source-title">Ouvrir les macros Rekordbox</h2>
+          <p>Choisissez la source à charger.</p>
+          <button id="source-directory" type="button">Dossier de fichiers XML</button>
+          <button id="source-database" type="button">Importer les macros Rekordbox [macro.db3]</button>
+          <button value="cancel" type="submit">Annuler</button>
+          <input id="source-directory-file" type="file" webkitdirectory directory multiple hidden />
+          <input id="source-database-file" type="file" accept=".db3,application/x-sqlite3" hidden />
+        </form>
+      </dialog>
+      <dialog id="about-dialog" class="about-dialog" aria-labelledby="about-title">
+        <article>
+          <img
+            src="/images/rect1.png"
+            alt="Light Assist RKBX"
+          />
+          <div class="about-content">
+            <span class="panel-eyebrow">À propos</span>
+            <h2 id="about-title">Light Assist RKBX</h2>
+            <p>Visualisez et configurez vos séquences d’éclairage Rekordbox dans un environnement 3D.</p>
+            <dl>
+              <div><dt>Version</dt><dd id="about-version">1.0.0</dd></div>
+              <div><dt>Concepteur</dt><dd id="about-designer">David ROGÉ</dd></div>
+            </dl>
+            <button id="about-close" type="button">Fermer</button>
+          </div>
+        </article>
+      </dialog>
+      <section class="transport" aria-label="Transport">
+        <button id="play" type="button">Lecture</button>
+        <button id="pause" type="button">Pause</button>
+        <button id="stop" type="button">Stop</button>
+        <label>Timeline <input id="timeline" type="range" min="0" max="1" value="0" step="0.01" /><output id="timeline-beat">Beat 0,0 / 1,0</output></label>
+        <label>BPM <input id="bpm" type="number" min="1" max="400" value="120" /></label>
+        <fieldset class="speed"><legend>Vitesse</legend><label><input type="radio" name="speed" value="0.5" />0.5×</label><label><input type="radio" name="speed" value="1" checked />1×</label><label><input type="radio" name="speed" value="2" />2×</label></fieldset>
+        <label><input id="loop-enabled" type="checkbox" /> Boucle</label>
+      </section>
+      <section class="workspace panel-hidden" aria-label="Scène 3D">
+        <aside id="macro-editor-tree-panel" class="macro-editor-tree macro-editor-library macro-editor-left" aria-label="Sélection des appareils" hidden>
+          <section class="macro-editor-fixtures-panel macro-editor-fixture-filters macro-editor-zone macro-editor-zone-blue">
+            <h3><span class="macro-editor-zone-number">1</span> Fixtures</h3>
+            <label class="color-adjust-select-all">
+              <input id="macro-editor-all-fixtures" type="checkbox" />
+              Toutes les fixtures
+            </label>
+            <div id="macro-editor-category-list" class="color-adjust-category-grid"></div>
+            <div id="macro-editor-fixture-list" class="color-adjust-option-grid"></div>
+            <div class="macro-editor-group-assignment">
+              <button id="macro-editor-group-add" class="macro-editor-assign-group" type="button">Assigner à un groupe</button>
+              <input id="macro-editor-group-name" type="text" maxlength="40" placeholder="Nom du groupe" aria-label="Nom du groupe" hidden />
+              <button id="macro-editor-group-confirm" type="button" title="Valider" aria-label="Valider" hidden>✓</button>
+            </div>
+            <output id="macro-editor-group-availability" class="macro-editor-group-availability" role="status"></output>
+          </section>
+          <section class="macro-editor-zone macro-editor-zone-orange">
+            <header class="macro-editor-section-heading">
+              <h3><span class="macro-editor-zone-number">2</span> Groupes de fixtures</h3>
+              <span><button id="macro-editor-group-remove" type="button">Supprimer</button></span>
+            </header>
+            <div id="macro-editor-group-list" class="macro-editor-selection-list"></div>
+          </section>
+        </aside>
+        <aside id="dmx-monitor-panel" class="dmx-monitor-panel" hidden>
+          <header>
+            <div><span class="panel-eyebrow">Sortie temps réel</span><h2>Canaux DMX</h2></div>
+            <button id="dmx-monitor-close" class="panel-collapse" type="button" aria-label="Fermer le panneau DMX">‹</button>
+          </header>
+          <label>Univers <select id="dmx-monitor-universe"></select></label>
+          <output id="dmx-monitor-state">Déconnecté</output>
+          <div class="dmx-channel-table-wrap">
+            <table class="dmx-channel-table" aria-label="Matrice des 512 canaux DMX">
+              <tbody id="dmx-monitor-channels"></tbody>
+            </table>
+          </div>
+        </aside>
+        <aside id="debug-panel" class="debug-panel" hidden>
+          <header>
+            <div><span class="panel-eyebrow">Macro chargée</span><h2>Debug XML</h2></div>
+            <button id="debug-close" class="panel-collapse" type="button" aria-label="Fermer le panneau Debug">‹</button>
+          </header>
+          <label>Appareil <select id="debug-fixture-select"></select></label>
+          <output id="debug-filename">Aucun fichier</output>
+          <pre><code id="debug-xml">Sélectionnez un appareil.</code></pre>
+        </aside>
+        <aside id="color-adjust-panel" class="color-adjust-panel" hidden>
+          <header>
+            <div>
+              <span class="panel-eyebrow">Réglage des couleurs</span>
+              <h2>Ajustement des couleurs</h2>
+            </div>
+            <button id="color-adjust-close" class="panel-collapse" type="button" aria-label="Fermer le panneau d’ajustement des couleurs">‹</button>
+          </header>
+          <div class="color-adjust-filters">
+            <section>
+              <h3>Macros</h3>
+              <label class="color-adjust-select-all">
+                <input id="color-adjust-all-macros" type="checkbox" checked>
+                Toutes les macros
+              </label>
+              <div id="color-adjust-macro-options" class="color-adjust-option-grid"></div>
+            </section>
+            <section>
+              <h3>Fixtures</h3>
+              <label class="color-adjust-select-all">
+                <input id="color-adjust-all-fixtures" type="checkbox" checked>
+                Toutes les fixtures
+              </label>
+              <div id="color-adjust-category-options" class="color-adjust-category-grid"></div>
+              <div id="color-adjust-fixture-options" class="color-adjust-option-grid"></div>
+            </section>
+          </div>
+          <output id="color-adjust-status" class="color-adjust-status">Ouvrez le panneau pour analyser les couleurs du groupe.</output>
+          <div class="color-adjust-table-wrap">
+            <table class="color-adjust-table">
+              <thead>
+                <tr>
+                  <th>Couleur</th>
+                  <th>Valeur</th>
+                  <th>Macros</th>
+                  <th>Fixtures</th>
+                  <th>Usages</th>
+                </tr>
+              </thead>
+              <tbody id="color-adjust-colour-rows"></tbody>
+            </table>
+          </div>
+        </aside>
+        <dialog id="color-adjust-dialog" class="color-adjust-dialog">
+          <form method="dialog">
+            <header>
+              <div>
+                <span class="panel-eyebrow">Remplacement</span>
+                <h2>Changer la couleur</h2>
+              </div>
+              <button value="cancel" class="panel-collapse" aria-label="Fermer">×</button>
+            </header>
+            <div class="color-adjust-picker-sections">
+              <div class="color-adjust-palette-column">
+                <section>
+                  <h3>Palette de couleurs</h3>
+                  <div id="color-adjust-palette" class="color-adjust-palette"></div>
+                </section>
+                <label class="color-adjust-custom">
+                  Couleur personnalisée
+                  <input id="color-adjust-custom-colour" type="color" value="#ffffff">
+                </label>
+              </div>
+              <section>
+                <h3>Couleurs exactes de la roue</h3>
+                <p id="color-adjust-wheel-empty">Aucune couleur de roue disponible pour les fixtures sélectionnées.</p>
+                <div id="color-adjust-wheel-colours" class="color-adjust-wheel-colours"></div>
+              </section>
+            </div>
+            <section id="color-adjust-rgb-editor" class="color-adjust-rgb-editor" hidden>
+              <header>
+                <h3>Éditer la couleur RGB</h3>
+                <button id="color-adjust-rgb-close" type="button" class="panel-collapse" aria-label="Fermer">×</button>
+              </header>
+              <div>
+                <input id="color-adjust-rgb-picker" type="color" value="#ffffff" aria-label="Sélecteur de couleur">
+                <label>R <input id="color-adjust-red" type="number" min="0" max="255"></label>
+                <label>G <input id="color-adjust-green" type="number" min="0" max="255"></label>
+                <label>B <input id="color-adjust-blue" type="number" min="0" max="255"></label>
+                <button id="color-adjust-rgb-save" type="button">Sauvegarder la couleur</button>
+              </div>
+            </section>
+            <output id="color-adjust-dialog-status"></output>
+            <footer>
+              <button value="cancel">Annuler</button>
+              <button id="color-adjust-apply" type="button" class="primary">Appliquer</button>
+            </footer>
+          </form>
+        </dialog>
+        <div class="viewport-wrap">
+          <div id="viewport"></div>
+          <output id="movement-position-readout" class="movement-position-readout" hidden>
+            <span>PAN <strong data-movement-value="pan">127</strong></span>
+            <span>TILT <strong data-movement-value="tilt">127</strong></span>
+          </output>
+          <div class="viewport-actions">
+            <button id="placement-panel-show" class="placement-panel-show" type="button">Config. scène</button>
+            <button id="dmx-dimmer-open" type="button" hidden>Dimmer DMX</button>
+          </div>
+          <div class="group-management-actions">
+            <button id="macro-editor-open" type="button">Éditer la macro</button>
+            <button id="rename-group-open" type="button">Renommer le groupe</button>
+            <button id="remove-macro" class="danger-button" type="button" disabled>Supprimer la macro</button>
+            <button id="remove-group-open" type="button">Supprimer le groupe</button>
+            <button id="group-editor-open" type="button">Assigner le groupe à Rekordbox</button>
+            <button id="color-adjust-open" type="button">Ajust. couleurs</button>
+          </div>
+          <div class="viewport-view-actions">
+            <button id="debug-toggle" class="debug-toggle" type="button">Vue XML</button>
+            <button id="dmx-monitor-toggle" class="dmx-monitor-toggle" type="button" hidden>Vue DMX</button>
+          </div>
+          <section id="direct-control-live" class="direct-control-live" hidden aria-label="Direct Control">
+            <h2>DMX Direct Control</h2>
+            <div id="direct-control-live-buttons"></div>
+            <output id="direct-control-live-message" role="status"></output>
+          </section>
+        </div>
+        <aside id="group-editor-panel" class="group-editor-panel" hidden>
+          <header>
+            <div>
+              <span class="panel-eyebrow">Affectations Rekordbox</span>
+              <h2>Assigner le groupe à Rekordbox</h2>
+            </div>
+            <button id="group-editor-close" class="panel-collapse" type="button" aria-label="Fermer le panneau Assign Group to Rekordbox">‹</button>
+          </header>
+          <section class="group-editor-zone group-editor-source-section">
+            <h3><span class="group-editor-zone-number">1</span> Macros du groupe courant</h3>
+            <p>Glissez une ou plusieurs macros vers un emplacement Rekordbox.</p>
+            <div id="group-editor-sources" class="group-editor-list"></div>
+          </section>
+          <div class="group-editor-separator" aria-hidden="true"><span>↓</span></div>
+          <section class="group-editor-zone group-editor-target-section">
+            <h3><span class="group-editor-zone-number">2</span> Affectations Rekordbox</h3>
+            <div class="group-editor-filters">
+              <label>Intensité <select id="group-editor-intensity"></select></label>
+              <label>Mood <select id="group-editor-mood"></select></label>
+            </div>
+            <p>Macros associées dans macro.db3</p>
+            <div id="group-editor-targets" class="group-editor-list"></div>
+          </section>
+          <output id="group-editor-message" role="status"></output>
+          <p class="group-editor-warning">Fermez Rekordbox avant l’enregistrement.</p>
+          <div class="group-editor-actions">
+            <button id="group-editor-restore" type="button">Restauration par défaut dans Rekordbox</button>
+            <button id="group-editor-publish" type="button">Enregistrement dans Rekordbox</button>
+          </div>
+        </aside>
+        <aside id="dmx-dimmer-panel" class="dmx-dimmer-panel" hidden>
+          <header>
+            <div><span class="panel-eyebrow">Sortie matérielle</span><h2>Dimmer DMX</h2></div>
+            <button id="dmx-dimmer-close" class="panel-collapse" type="button" aria-label="Fermer le panneau Dimmer DMX">›</button>
+          </header>
+          <p>Réduction de luminosité appliquée aux projecteurs physiques.</p>
+          <div class="dmx-dimmer-controls">
+            <label>Général <span><input data-dmx-dimmer="general" type="range" min="0" max="100" value="100" /><output>100%</output></span></label>
+            <label>MH <span><input data-dmx-dimmer="mh" type="range" min="0" max="100" value="100" /><output>100%</output></span></label>
+            <label>PAR <span><input data-dmx-dimmer="par" type="range" min="0" max="100" value="100" /><output>100%</output></span></label>
+            <label>BAR <span><input data-dmx-dimmer="bar" type="range" min="0" max="100" value="100" /><output>100%</output></span></label>
+            <label>STROBE <span><input data-dmx-dimmer="strobe" type="range" min="0" max="100" value="100" /><output>100%</output></span></label>
+            <label>MIRRORBALL <span><input data-dmx-dimmer="mirrorball" type="range" min="0" max="100" value="100" /><output>100%</output></span></label>
+          </div>
+          <output id="dmx-dimmer-message" role="status"></output>
+        </aside>
+        <aside id="placement-panel" class="placement-panel">
+          <div class="placement-heading">
+            <div>
+              <span class="panel-eyebrow">Configuration scène</span>
+              <h2>Placement des appareils</h2>
+              <div class="placement-profile-actions">
+                <button id="placement-profile-load" type="button">Charger</button>
+                <button id="placement-profile-save" type="button">Sauvegarder</button>
+                <input id="placement-profile-file" type="file" accept="application/json,.json" hidden />
+              </div>
+            </div>
+            <button id="placement-panel-hide" class="panel-collapse" type="button" title="Masquer le panneau" aria-label="Masquer le panneau">›</button>
+          </div>
+          <label class="edit-switch">
+            <span>Placement 2D</span>
+            <input id="placement-2d-enabled" type="checkbox" />
+            <span class="switch-track" aria-hidden="true"><span></span></span>
+            <output id="placement-2d-state">OFF</output>
+          </label>
+          <label class="edit-switch">
+            <span>Mur</span>
+            <input id="walls-enabled" type="checkbox" />
+            <span class="switch-track" aria-hidden="true"><span></span></span>
+            <output id="walls-state">OFF</output>
+          </label>
+          <label>Appareil <select id="fixture-select"></select></label>
+          <div class="truss-actions">
+            <button id="truss-add" type="button">Ajouter un truss</button>
+            <button id="truss-remove" type="button" hidden>Supprimer le truss</button>
+          </div>
+          <label class="edit-switch">
+            <span>Masquer</span>
+            <input data-placement="hidden" type="checkbox" />
+            <span class="switch-track" aria-hidden="true"><span></span></span>
+            <output>OFF</output>
+          </label>
+          <div class="gizmo-modes">
+            <button type="button" data-gizmo="translate">G · Déplacer</button>
+            <button type="button" data-gizmo="mounting">R · Montage</button>
+          </div>
+          <fieldset><legend>Position</legend><div class="vector-fields">
+            <label>X <input data-placement="position.x" type="number" step="0.1" /></label>
+            <label>Y <input data-placement="position.y" type="number" step="0.1" /></label>
+            <label>Z <input data-placement="position.z" type="number" step="0.1" /></label>
+          </div></fieldset>
+          <fieldset><legend>Orientation de montage</legend><div class="vector-fields">
+            <label>Rotation X <input data-placement="mounting_rotation.x" type="number" min="-360" max="360" step="1" /></label>
+            <label>Rotation Y <input data-placement="mounting_rotation.y" type="number" min="-360" max="360" step="1" /></label>
+            <label>Rotation Z <input data-placement="mounting_rotation.z" type="number" min="-360" max="360" step="1" /></label>
+          </div>
+            <div class="rotation-options">
+              <label>Ordre
+                <select data-placement="mounting_rotation_order">
+                  <option>XYZ</option><option>XZY</option><option>YXZ</option>
+                  <option>YZX</option><option>ZXY</option><option>ZYX</option>
+                </select>
+              </label>
+              <label>Pas du gizmo
+                <select id="rotation-snap">
+                  <option value="1">1°</option><option value="5">5°</option>
+                  <option value="15">15°</option><option value="45">45°</option>
+                </select>
+              </label>
+            </div>
+            <p id="rotation-warning" class="rotation-warning" role="status" hidden></p>
+          </fieldset>
+          <fieldset class="beam-properties"><legend>Propriété du faisceau</legend>
+            <label>Angle <span class="beam-property-value"><input data-placement="beam_angle" type="number" min="1" max="120" step="1" /><span>°</span></span></label>
+            <label>Longueur <span class="beam-property-value"><input data-placement="beam_length" type="number" min="1" max="100" step="1" /><span>m</span></span></label>
+            <label>Densité <span class="beam-property-value"><input data-placement="beam_density" type="number" min="0" max="100" step="1" /><span>%</span></span></label>
+          </fieldset>
+          <fieldset id="moving-head-parameters" hidden><legend>Paramètres</legend>
+            <label>Plage PAN <span class="range-values"><span>C</span><input data-placement="pan_center" type="number" min="0" max="255" step="1" aria-label="Centre PAN DMX" /><span>Max</span><input data-placement="pan_max" type="number" min="1" max="720" step="1" aria-label="Plage PAN maximale" /><span>°</span></span></label>
+            <label>Plage TILT <span class="range-values"><span>C</span><input data-placement="tilt_center" type="number" min="0" max="255" step="1" aria-label="Centre TILT DMX" /><span>Max</span><input data-placement="tilt_max" type="number" min="1" max="720" step="1" aria-label="Plage TILT maximale" /><span>°</span></span></label>
+            <label>Offset PAN <input data-placement="pan_offset" type="number" step="1" /></label>
+            <label>Offset TILT <input data-placement="tilt_offset" type="number" step="1" /></label>
+            <label><input data-placement="invert_pan" type="checkbox" /> Inverser PAN</label>
+            <label><input data-placement="invert_tilt" type="checkbox" /> Inverser TILT</label>
+            <section class="pan-tilt-limits" aria-label="Limites PAN et TILT">
+              <header>
+                <strong>Limites PAN/TILT</strong>
+                <label><input id="pan-tilt-apply-all" type="checkbox" /> Appliquer à toutes les lyres</label>
+              </header>
+              <svg id="pan-tilt-limit-editor" viewBox="0 0 255 255" aria-label="Éditeur des limites PAN et TILT">
+                <line class="limit-axis" x1="127.5" y1="0" x2="127.5" y2="255"></line>
+                <line class="limit-axis" x1="0" y1="127.5" x2="255" y2="127.5"></line>
+                <text class="limit-axis-label" x="238" y="121">PAN</text>
+                <text class="limit-axis-label" x="132" y="14">TILT</text>
+                <rect class="limit-range"></rect>
+                <circle class="limit-handle" data-limit-handle="nw" r="7"></circle>
+                <circle class="limit-handle" data-limit-handle="ne" r="7"></circle>
+                <circle class="limit-handle" data-limit-handle="sw" r="7"></circle>
+                <circle class="limit-handle" data-limit-handle="se" r="7"></circle>
+                <circle class="limit-test-point" r="8"></circle>
+                <g class="limit-position-label" hidden>
+                  <rect rx="4" ry="4"></rect>
+                  <text></text>
+                </g>
+              </svg>
+              <output id="pan-tilt-limit-values">PAN 0–255 · TILT 0–255</output>
+            </section>
+          </fieldset>
+          <fieldset id="mirrorball-parameters" hidden><legend>Paramètres Mirrorball</legend>
+            <label>Nombre de rayons <input data-placement="ray_count" type="number" min="3" max="200" step="1" /></label>
+            <label>Épaisseur <span class="beam-property-value"><input data-placement="ray_thickness" type="number" min="1" max="20" step="1" /><span>px</span></span></label>
+            <label>Rotation <span class="beam-property-value"><input data-placement="rotation_speed" type="number" min="-360" max="360" step="1" /><span>°/s</span></span></label>
+          </fieldset>
+          <fieldset id="strobe-parameters" hidden><legend>Paramètres Stroboscope</legend>
+            <label>Intensité <span class="beam-property-value"><input data-placement="strobe_intensity" type="number" min="0" max="300" step="1" /><span>%</span></span></label>
+          </fieldset>
+          <fieldset id="truss-parameters" hidden><legend>Paramètres du truss</legend>
+            <label>Longueur <span class="beam-property-value"><input data-placement="beam_length" type="number" min="1" max="20" step="1" /><span>m</span></span></label>
+          </fieldset>
+          <span id="placement-status" role="status"></span>
+        </aside>
+      </section>
+      <section id="macro-editor-dialog" class="macro-editor-panel" hidden>
+        <article>
+          <header>
+            <div><span class="panel-eyebrow">LightingEditModel</span><h2>Éditeur de macro</h2></div>
+            <div class="macro-editor-actions">
+              <label class="edit-switch macro-editor-isolation">
+                <span>Appareil seul</span>
+                <input id="macro-editor-isolate" type="checkbox" />
+                <span class="switch-track" aria-hidden="true"><span></span></span>
+                <output id="macro-editor-isolate-state">OFF</output>
+              </label>
+              <button id="macro-editor-undo" type="button" disabled>Annuler</button>
+              <button id="macro-editor-redo" type="button" disabled>Rétablir</button>
+              <button id="macro-editor-save" class="primary" type="button" disabled>Appliquer à tous</button>
+              <button id="macro-editor-close" type="button">Fermer</button>
+            </div>
+          </header>
+          <div class="macro-editor-toolbar">
+            <label class="macro-editor-reference">Référence <select id="macro-editor-fixture"></select></label>
+            <label>Grille <select id="macro-editor-snap"><option value="1">1 beat</option><option value="0.5">1/2 beat</option><option value="0.25" selected>1/4 beat</option><option value="0">Libre</option></select></label>
+            <button id="macro-editor-add-point" type="button">+ Point</button>
+            <button id="macro-editor-add-colour" type="button">+ Couleur</button>
+            <button id="macro-editor-add-strobe" type="button">+ Strobe</button>
+            <button id="macro-editor-add-movement" type="button">+ Mouvement</button>
+            <button id="macro-editor-add-rotate" type="button">+ Rotation</button>
+            <button id="macro-editor-add-gobo" type="button">+ Gobo</button>
+            <button id="macro-editor-copy" type="button" disabled>Copier</button>
+            <button id="macro-editor-paste" type="button" disabled>Coller</button>
+            <button id="macro-editor-delete" class="danger-button" type="button" disabled>Supprimer</button>
+            <output id="macro-editor-status">Chargez un appareil.</output>
+          </div>
+          <div class="macro-editor-content">
+            <div class="macro-editor-center">
+              <nav class="macro-editor-sections" aria-label="Sections de l’éditeur">
+                <details data-editor-section="brightness" open>
+                  <summary>Intensité <span>Courbe</span></summary>
+                  <p>Points et interpolation de l’intensité.</p>
+                </details>
+                <details data-editor-section="colour" open>
+                  <summary>Couleur <span>Blocs</span></summary>
+                  <p>Transitions entre les couleurs gauche et droite.</p>
+                </details>
+                <details data-editor-section="strobe" open>
+                  <summary>Strobe <span>Blocs</span></summary>
+                  <p>Plages temporelles et intensités du strobe.</p>
+                </details>
+                <details data-editor-section="movement" open>
+                  <summary>Position <span>Mouvements</span></summary>
+                  <p>Motifs, dimensions, vitesse et direction.</p>
+                </details>
+                <details data-editor-section="rotate" open>
+                  <summary>Rotation <span>Blocs</span></summary>
+                  <p>Variation de la vitesse de rotation.</p>
+                </details>
+                <details data-editor-section="gobo" open>
+                  <summary>Gobo <span>Blocs</span></summary>
+                  <p>Index de gobo actif sur la période.</p>
+                </details>
+              </nav>
+              <div id="macro-editor-selection-overview" class="macro-editor-selection-overview" aria-label="Pistes des appareils sélectionnés"></div>
+              <div id="macro-editor-timeline" class="macro-editor-timeline" aria-label="Timeline Intensité, Couleur et Strobe"></div>
+            </div>
+            <aside id="macro-editor-inspector" class="macro-editor-inspector">
+              <p>Sélectionnez un point ou un bloc pour modifier ses valeurs.</p>
+            </aside>
+          </div>
+        </article>
+      </section>
+      <div id="macro-editor-context-menu" class="macro-editor-context-menu" hidden>
+        <button id="macro-editor-context-copy" type="button">Copier</button>
+        <button id="macro-editor-context-paste" type="button" disabled>Coller</button>
+        <button id="macro-editor-context-delete" class="danger-button" type="button" disabled>Supprimer</button>
+        <button type="button" data-context-add="brightness" hidden>+ Point</button>
+        <button type="button" data-context-add="colour" hidden>+ Couleur</button>
+        <button type="button" data-context-add="strobe" hidden>+ Strobe</button>
+        <button type="button" data-context-add="movement" hidden>+ Mouvement</button>
+        <button type="button" data-context-add="rotate" hidden>+ Rotation</button>
+        <button type="button" data-context-add="gobo" hidden>+ Gobo</button>
+      </div>
+      <footer class="metrics">
+        <span id="scene-status" role="status">Aucune macro chargée</span>
+        <span id="dmx-footer-state" class="dmx-state" role="status" hidden>DMX · inactive</span>
+        <span>FPS <output id="fps">0</output></span>
+        <span>Temps <output id="time">0.00 s</output></span>
+      </footer>
+    </main>
+    <section id="placement-2d-window" class="placement-2d-window" hidden>
+      <header>
+        <div><span class="panel-eyebrow">Plan de scène</span><h2>Placement 2D</h2></div>
+        <div class="placement-snap">
+          <label><input id="placement-snap-enabled" type="checkbox" checked /> Grille magnétique</label>
+          <label>Pas
+            <select id="placement-snap-step">
+              <option value="0.1">0,1</option>
+              <option value="0.5" selected>0,50</option>
+              <option value="1">1,00</option>
+              <option value="2">2,00</option>
+            </select>
+          </label>
+        </div>
+        <button id="placement-2d-close" type="button">Fermer</button>
+      </header>
+      <div class="placement-views">
+        <figure class="placement-top-view"><figcaption>Dessus · totalité du sol · X / Z</figcaption><svg data-placement-view="top" viewBox="-10 -10 20 20"></svg></figure>
+        <figure><figcaption>Face · X / Y</figcaption><svg data-placement-view="front" viewBox="-6 -7 12 8"></svg></figure>
+        <figure><figcaption>Gauche · Z / Y</figcaption><svg data-placement-view="left" viewBox="-6 -7 12 8"></svg></figure>
+      </div>
+    </section>
+    <script type="module" src="/src/main.js?v=20260807-243"></script>
+  </body>
+</html>
