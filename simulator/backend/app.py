@@ -71,7 +71,11 @@ def create_app(
     app.include_router(create_websocket_router(service))
     app.router.add_event_handler("shutdown", service.disconnect_dmx)
     frontend_dir = Path(__file__).resolve().parents[1] / "frontend"
-    images_dir = Path(__file__).resolve().parents[1] / "assets" / "images"
+    project_images_dir = Path(__file__).resolve().parents[2] / "images"
+    packaged_images_dir = Path(__file__).resolve().parents[1] / "assets" / "images"
+    images_dir = (
+        project_images_dir if project_images_dir.is_dir() else packaged_images_dir
+    )
     app.mount("/images", StaticFiles(directory=images_dir), name="images")
     app.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")
     return app

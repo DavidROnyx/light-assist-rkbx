@@ -31,6 +31,15 @@ dev = [
     "ruff>=0.8",
 ]
 desktop = ["pywebview>=6.2,<7"]
+macos-app = [
+    "nuitka[app]>=4.1,<5",
+    "pywebview>=6.2,<7",
+]
+windows-app = [
+    "pillow>=11,<13",
+    "pyinstaller>=6.21,<7",
+    "pywebview>=6.2,<7",
+]
 
 [tool.setuptools.packages.find]
 where = [".", "src"]

@@ -29,6 +29,33 @@ python3.12 -m venv .venv
 The interface opens at <http://127.0.0.1:8000>. Use `--no-open` to prevent the
 browser from opening automatically.
 
+## Native applications
+
+The native build embeds the web interface, images, and the `Gobos` directory.
+Build outputs are written to `dist/` and are intentionally excluded from Git.
+
+On macOS:
+
+```bash
+./build_macos_app.sh
+```
+
+This creates `dist/Light Assist RKBX.app` with Nuitka and applies an ad-hoc
+signature suitable for local execution.
+
+On Windows, from PowerShell:
+
+```powershell
+.\build_windows.ps1
+```
+
+This creates `dist\Light Assist RKBX.exe` with PyInstaller. Pass
+`-CleanEnvironment` to recreate the dedicated build environment.
+
+The GitHub Actions workflow can also build both platforms manually or whenever
+a version tag matching `v*` is pushed. Its outputs are downloadable workflow
+artifacts; tagged builds are additionally attached to the GitHub release.
+
 For development:
 
 ```bash

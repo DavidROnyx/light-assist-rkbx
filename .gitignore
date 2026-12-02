@@ -7,6 +7,10 @@ __pycache__/
 .mypy_cache/
 build/
 dist/
+*.spec.bak
+.pyinstaller-windows/
+.venv-windows/
+.venv-build/
 *.egg-info/
 data/
 .simulator-*.json
