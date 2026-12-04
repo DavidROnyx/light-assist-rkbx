@@ -713,7 +713,7 @@ input[type="checkbox"], input[type="radio"] { min-height: auto; accent-color: va
 .detached-3d-mode .viewport-view-actions,
 .detached-3d-mode .direct-control-live { display:none !important; }
 .detached-3d-mode .viewport-detach { display:none; }
-.viewport-detach { position:absolute; z-index:18; top:.7rem; right:.7rem; display:block; width:auto; box-shadow:0 .35rem 1rem #0008; }
+.viewport-detach { display:block; width:100%; }
 .workspace.panel-hidden { grid-template-columns: minmax(0, 1fr); }
 .workspace.panel-hidden .placement-panel { display: none; }
 .workspace.debug-open {
@@ -1065,7 +1065,7 @@ input[type="checkbox"], input[type="radio"] { min-height: auto; accent-color: va
   color: #fff;
   font-weight: 700;
 }
-.placement-panel-show { position:absolute; z-index:20; top:3.65rem; right:.7rem; display:none; width:auto; box-shadow:0 .4rem 1rem #0007; }
+.placement-panel-show { display:none; }
 .workspace.panel-hidden .placement-panel-show { display:block; }
 .viewport-view-actions {
   position: absolute;

@@ -918,6 +918,7 @@ const MESSAGES = {
     rendererUnavailable: "Rendu 3D indisponible. La sélection et le chargement des macros restent actifs.",
     placementSaved: "Placement sauvegardé",
     trussRemoved: "Truss supprimé",
+    djStandRemoved: "DJ stand supprimé",
     undoApplied: "Dernière action annulée",
     fixturesLoaded: "{count} appareils chargés",
     loadFailed: "Chargement impossible : {error}",
@@ -950,6 +951,7 @@ const MESSAGES = {
     rendererUnavailable: "3D rendering unavailable. Macro selection and loading remain available.",
     placementSaved: "Placement saved",
     trussRemoved: "Truss removed",
+    djStandRemoved: "DJ stand removed",
     undoApplied: "Last action undone",
     fixturesLoaded: "{count} fixtures loaded",
     loadFailed: "Unable to load: {error}",
@@ -982,6 +984,7 @@ const MESSAGES = {
     rendererUnavailable: "Renderizado 3D no disponible. La selección y carga de macros siguen activas.",
     placementSaved: "Colocación guardada",
     trussRemoved: "Truss eliminado",
+    djStandRemoved: "Cabina DJ eliminada",
     undoApplied: "Última acción deshecha",
     fixturesLoaded: "{count} dispositivos cargados",
     loadFailed: "No se pudo cargar: {error}",
@@ -1017,6 +1020,7 @@ MESSAGES["de-DE"] = {
   rendererUnavailable: "3D-Darstellung nicht verfügbar. Makros können weiterhin ausgewählt und geladen werden.",
   placementSaved: "Platzierung gespeichert",
   trussRemoved: "Traverse entfernt",
+  djStandRemoved: "DJ-Pult entfernt",
   undoApplied: "Letzte Aktion rückgängig gemacht",
   fixturesLoaded: "{count} Fixtures geladen",
   loadFailed: "Laden fehlgeschlagen: {error}",
@@ -1050,6 +1054,7 @@ MESSAGES["it-IT"] = {
   rendererUnavailable: "Rendering 3D non disponibile. La selezione e il caricamento delle macro restano attivi.",
   placementSaved: "Posizionamento salvato",
   trussRemoved: "Truss rimosso",
+  djStandRemoved: "Console DJ rimossa",
   undoApplied: "Ultima azione annullata",
   fixturesLoaded: "{count} fixture caricate",
   loadFailed: "Caricamento non riuscito: {error}",
@@ -1075,18 +1080,26 @@ MESSAGES["it-IT"] = {
 };
 
 Object.assign(ENGLISH, {
+  "Ajouter un DJ stand": "Add DJ stand",
+  "Supprimer le DJ stand": "Remove DJ stand",
   "Animer la caméra": "Animate camera",
   "Arrêter l’animation caméra": "Stop camera animation",
 });
 Object.assign(SPANISH, {
+  "Ajouter un DJ stand": "Añadir cabina DJ",
+  "Supprimer le DJ stand": "Eliminar cabina DJ",
   "Animer la caméra": "Animar la cámara",
   "Arrêter l’animation caméra": "Detener la animación de la cámara",
 });
 Object.assign(GERMAN, {
+  "Ajouter un DJ stand": "DJ-Pult hinzufügen",
+  "Supprimer le DJ stand": "DJ-Pult entfernen",
   "Animer la caméra": "Kamera animieren",
   "Arrêter l’animation caméra": "Kameraanimation stoppen",
 });
 Object.assign(ITALIAN, {
+  "Ajouter un DJ stand": "Aggiungi console DJ",
+  "Supprimer le DJ stand": "Rimuovi console DJ",
   "Animer la caméra": "Anima la telecamera",
   "Arrêter l’animation caméra": "Interrompi l’animazione della telecamera",
 });

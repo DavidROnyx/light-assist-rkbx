@@ -1,19 +1,19 @@
 import { connectDmx, createMovementPreset, disconnectDmx, exportToRekordbox, getAbout, getColourPalettes, getDebugFixtures, getDirectControls, getDmxDimmers, getDmxGobos, getDmxStatus, getDmxUniverses, getFixtureXml, getFrame, getMacroEditorDocument, getMacroGroups, getOscStatus, getPlacements, getPreferences, getRekordboxMacroAssignments, getSceneGroupColours, getSceneSourceStatus, getVisualRig, listScenes, loadDefaultRekordboxDatabase, loadPlacements, loadScene, publishRekordboxMacroAssignments, removeSceneGroup, removeSceneMacro, renameSceneGroup, replaceSceneGroupColour, saveAllXmlFiles, saveAllXmlFilesAs, saveColourPalettes, saveDmxDimmers, saveMacroEditorDocument, saveMacroGroups, savePlacement, savePreferences, setSceneSource, stopMovingHeadTest, toggleDirectControl, updateMovingHeadTest, uploadSceneDatabase, uploadSceneXmlFiles } from "./api.js?v=20261202-1";
 import { setupAboutUi } from "./about-ui.js?v=20260727-4";
-import { createPlayback } from "./playback.js?v=20260726-3";
-import { setupDmxMonitor } from "./dmx-monitor.js?v=20260730-16";
-import { setupOscMonitor } from "./osc-monitor.js?v=20261202-1";
+import { createPlayback } from "./playback.js?v=20260810-4";
+import { setupDmxMonitor } from "./dmx-monitor.js?v=20260812-17";
+import { setupOscMonitor } from "./osc-monitor.js?v=20260812-4";
 import { setupDmxDimmer } from "./dmx-dimmer.js?v=20260727-3";
-import { setupColorAdjust } from "./color-adjust.js?v=20260730-7";
-import { currentLanguage, localText, setupI18n, t } from "./i18n.js?v=20260807-49";
-import { populateSceneGroups, renderPhaseButtons, setupUi, updateFrame } from "./ui.js?v=20260731-13";
-import { placementFromFixture, setupPlacementUi } from "./placement-ui.js?v=20260804-25";
-import { setupSettingsUi } from "./setup-ui.js?v=20260804-41";
+import { setupColorAdjust } from "./color-adjust.js?v=20260811-12";
+import { currentLanguage, localText, setupI18n, t } from "./i18n.js?v=20261204-1";
+import { populateSceneGroups, renderPhaseButtons, setupUi, updateFrame } from "./ui.js?v=20260815-15";
+import { placementFromFixture, setupPlacementUi } from "./placement-ui.js?v=20260814-27";
+import { setupSettingsUi } from "./setup-ui.js?v=20260815-53";
 import { setupGroupEditor } from "./group-editor.js?v=20260730-6";
-import { applyDirectControlVisual, setupDirectControlLive } from "./direct-control-live.js?v=20260807-12";
-import { setupMacroEditor } from "./macro-editor.js?v=20260807-31";
-import { setupFullscreenUi } from "./fullscreen-ui.js?v=20261202-1";
-import { setupMovementTestUi } from "./movement-test-ui.js?v=20261202-1";
+import { applyDirectControlVisual, setupDirectControlLive } from "./direct-control-live.js?v=20260825-13";
+import { setupMacroEditor } from "./macro-editor.js?v=20260814-89";
+import { setupFullscreenUi } from "./fullscreen-ui.js?v=20260809-1";
+import { setupMovementTestUi } from "./movement-test-ui.js?v=20260814-3";
 
 const detached3dMode = new URLSearchParams(window.location.search).get("detached3d") === "1";
 if (detached3dMode) document.body.classList.add("detached-3d-mode");
@@ -27,6 +27,10 @@ let beams = new Map();
 let updateFixtures = () => {};
 let updateFixtureMechanics = () => {};
 let updateFixtureEditMode = () => {};
+let lastOscPhrase;
+let oscPhraseLoadPending = false;
+let lastOscPlaying;
+let oscTransportActionPending = false;
 let updateBeams = () => {};
 let setWallBeamClipping = () => {};
 let duration = 1;
@@ -80,6 +84,8 @@ const defaultPreferences = {
   osc_listen_ip: "127.0.0.1",
   osc_listen_port: 4460,
   macro_database_path: "",
+  rekordbox_lighting_path: "",
+  rekordbox_fixture_database_path: "",
 };
 const storedPreferences = {
   ...defaultPreferences,
@@ -175,7 +181,7 @@ function applyMacroIsolation() {
     const normallyVisible = !fixture.placement?.hidden;
     const logicalId = fixture.definition?.source_fixture_id;
     const isEditedFixture = isolatedIds.has(fixtureId) || isolatedIds.has(logicalId);
-    fixture.root.visible = isolate && fixture.type !== "truss"
+    fixture.root.visible = isolate && !isScenicFixture(fixture)
       ? isEditedFixture
       : normallyVisible;
   });
@@ -203,6 +209,8 @@ const persistPreferences = () => {
     link_rotate_with_prism: storedPreferences.link_rotate_with_prism,
     force_prism_for_mh: storedPreferences.force_prism_for_mh,
     macro_database_path: storedPreferences.macro_database_path,
+    rekordbox_lighting_path: storedPreferences.rekordbox_lighting_path,
+    rekordbox_fixture_database_path: storedPreferences.rekordbox_fixture_database_path,
     show_xml_button: storedPreferences.show_xml_button,
     show_dmx_button: storedPreferences.show_dmx_button,
     show_dmx_dimmer_button: storedPreferences.show_dmx_dimmer_button,
@@ -231,6 +239,7 @@ setupSettingsUi({
   onPrismOptionsChange: (options) => {
     Object.assign(storedPreferences, options);
     applyPrismOptions();
+    if (sourceFrame) renderVisualFrame();
     persistPreferences();
   },
   onMacroDatabasePathChange: (path) => {
@@ -244,6 +253,42 @@ window.addEventListener("oscpreferenceschange", (event) => {
   persistPreferences();
   applyDisplayPreferences();
 });
+window.addEventListener("osctransport", (event) => {
+  if (!storedPreferences.osc_enabled) return;
+  const transport = event.detail || {};
+  if (typeof transport.playing === "boolean"
+    && transport.playing !== lastOscPlaying
+    && !oscTransportActionPending) {
+    const previous = lastOscPlaying;
+    lastOscPlaying = transport.playing;
+    if (transport.playing || previous !== undefined) {
+      oscTransportActionPending = true;
+      const action = transport.playing
+        ? onPlay(playbackSpeed, ui.loop.checked)
+        : onPause();
+      Promise.resolve(action).finally(() => { oscTransportActionPending = false; });
+    }
+  }
+  if (Number.isFinite(transport.bpm)
+    && Math.abs(Number(ui.bpm.value) - transport.bpm) > 0.01) {
+    ui.bpm.value = String(transport.bpm);
+    onBpmChange();
+  }
+  if (Number.isFinite(transport.time_seconds) && Number.isFinite(transport.bpm)) {
+    onSeek(transport.time_seconds * transport.bpm / 60);
+  }
+  if (transport.phrase !== undefined
+    && transport.phrase !== lastOscPhrase
+    && !oscPhraseLoadPending) {
+    const target = sceneForOscPhrase(activeGroupScenes, transport.phrase);
+    lastOscPhrase = transport.phrase;
+    if (target && target.path !== activeScenePath) {
+      oscPhraseLoadPending = true;
+      loadPhase(target.path, true, "osc")
+        .finally(() => { oscPhraseLoadPending = false; });
+    }
+  }
+});
 window.addEventListener("displaypreferenceschange", (event) => {
   Object.assign(storedPreferences, event.detail);
   applyDisplayPreferences();
@@ -253,14 +298,31 @@ ui.bpm.addEventListener("change", persistPreferences);
 ui.loop.addEventListener("change", persistPreferences);
 function applyDisplayPreferences() {
   document.querySelector("#debug-toggle").hidden = !storedPreferences.show_xml_button;
-  document.querySelector("#dmx-monitor-toggle").hidden = !storedPreferences.show_dmx_button;
-  document.querySelector("#dmx-dimmer-open").hidden = !storedPreferences.show_dmx_dimmer_button;
+  const dmxMonitorButton = document.querySelector("#dmx-monitor-toggle");
+  const dmxDimmerButton = document.querySelector("#dmx-dimmer-open");
   const oscButton = document.querySelector("#osc-monitor-toggle");
-  if (oscButton) oscButton.hidden = !storedPreferences.show_osc_button;
+  dmxMonitorButton.hidden = !storedPreferences.show_dmx_button;
+  dmxDimmerButton.hidden = !storedPreferences.show_dmx_dimmer_button;
+  oscButton.hidden = !storedPreferences.show_osc_button;
+  dmxMonitorButton.dataset.displayHidden = String(!storedPreferences.show_dmx_button);
+  dmxDimmerButton.dataset.displayHidden = String(!storedPreferences.show_dmx_dimmer_button);
   directControlLive.setVisible(storedPreferences.show_direct_control_panel);
-  const disabledMessage = document.querySelector("#local-viewport-disabled");
-  if (disabledMessage) disabledMessage.hidden = !storedPreferences.remote_display_enabled;
+  applyRemoteDisplayState();
 }
+function applyRemoteDisplayState() {
+  const disabledMessage = document.querySelector("#local-viewport-disabled");
+  const remote = Boolean(storedPreferences.remote_display_enabled);
+  disabledMessage.hidden = !remote;
+  disabledMessage.querySelector("h2").textContent = localText(
+    "Vue 3D déportée", "Remote 3D view", "Vista 3D remota",
+  );
+  disabledMessage.querySelector("p").textContent = localText(
+    "La vue 3D locale est désactivée pendant l’utilisation de l’affichage distant.",
+    "The local 3D view is disabled while remote display is in use.",
+    "La vista 3D local está desactivada mientras se utiliza la pantalla remota.",
+  );
+}
+window.addEventListener("languagechange", applyRemoteDisplayState);
 applyDisplayPreferences();
 const wallsEnabled = document.querySelector("#walls-enabled");
 const wallsState = document.querySelector("#walls-state");
@@ -285,14 +347,11 @@ window.addEventListener("directcontrolchange", (event) => {
   } else {
     directVisualControls.delete(detail.button_num);
   }
-  if (sourceFrame) {
-    const controlled = applyDirectControlVisual(sourceFrame, directVisualControls);
-    renderFrame(applyMovingHeadTestVisual(controlled));
-  }
+  if (sourceFrame) renderVisualFrame();
 });
 window.addEventListener("directcontrolsupdated", () => {
   directVisualControls.clear();
-  if (sourceFrame) renderFrame(applyMovingHeadTestVisual(sourceFrame));
+  if (sourceFrame) renderVisualFrame();
 });
 document.querySelectorAll("input[name=speed]").forEach((input) => {
   input.addEventListener("change", persistPreferences);
@@ -402,7 +461,7 @@ async function initialiseRenderer() {
           definition.fixture_id === fixtureId)?.source_fixture_id;
         if (logicalFixtureId) {
           window.dispatchEvent(new CustomEvent("macrofixturepick", {
-            detail: { fixtureId: logicalFixtureId },
+            detail: { fixtureId: logicalFixtureId, instanceId: fixtureId },
           }));
         }
         return;
@@ -630,7 +689,7 @@ async function initialiseRenderer() {
     placement2d?.render();
     if (logicalSourceFrame) {
       sourceFrame = projectFrame(logicalSourceFrame);
-      renderFrame(applyDirectControlVisual(sourceFrame, directVisualControls));
+      renderVisualFrame();
     }
   });
   refreshSelectable();
@@ -661,7 +720,7 @@ async function initialiseRenderer() {
     undoLastAction();
   });
   if (sourceFrame) {
-    renderFrame(applyDirectControlVisual(sourceFrame, directVisualControls));
+    renderVisualFrame();
   }
   requestAnimationFrame(render);
 }
@@ -976,18 +1035,18 @@ window.addEventListener("groupcolourchange", () => {
   if (activeScenePath) loadPhase(activeScenePath, false);
 });
 window.addEventListener("macroeditorchange", () => {
-  if (activeScenePath) loadPhase(activeScenePath, false);
+  if (activeScenePath) loadPhase(activeScenePath, false, "macro-editor");
 });
 
-function loadPhase(path, resumePlayback) {
+function loadPhase(path, resumePlayback, source) {
   const requestId = ++phaseLoadRequestId;
   const operation = phaseLoadQueue.then(() =>
-    loadPhaseRequest(path, resumePlayback, requestId));
+    loadPhaseRequest(path, resumePlayback, requestId, source));
   phaseLoadQueue = operation.catch(() => {});
   return operation;
 }
 
-async function loadPhaseRequest(path, resumePlayback, requestId) {
+async function loadPhaseRequest(path, resumePlayback, requestId, source) {
   try {
     if (requestId !== phaseLoadRequestId) return;
     const summary = await loadScene(path);
@@ -1010,7 +1069,7 @@ async function loadPhaseRequest(path, resumePlayback, requestId) {
     debugUi?.refresh();
     renderPhaseButtons(ui.phaseButtons, activeGroupScenes, activeScenePath, onPhaseSelect);
     window.dispatchEvent(new CustomEvent("macroscenechange", {
-      detail: { path: activeScenePath },
+      detail: { path: activeScenePath, source },
     }));
     if (resumePlayback) {
       await onPlay(playbackSpeed, ui.loop.checked);
@@ -1047,6 +1106,9 @@ function applyFrame(frame) {
   logicalSourceFrame = frame;
   window.dispatchEvent(new CustomEvent("playbackframe", { detail: frame }));
   sourceFrame = projectFrame(logicalSourceFrame);
+  renderVisualFrame();
+}
+function renderVisualFrame() {
   const controlled = applyDirectControlVisual(sourceFrame, directVisualControls);
   renderFrame(applyMovingHeadTestVisual(controlled));
 }
@@ -1115,6 +1177,11 @@ function blackoutFrame(frame) {
 
 function render(now) {
   if (!stage) return;
+  if (storedPreferences.remote_display_enabled) {
+    previousRenderTime = now;
+    window.setTimeout(() => requestAnimationFrame(render), RENDER_INTERVAL_MS);
+    return;
+  }
   const elapsedSeconds = (now - previousRenderTime) / 1000;
   previousRenderTime = now;
   updateFixtureMechanics(fixtures, elapsedSeconds);
@@ -1127,16 +1194,19 @@ function render(now) {
     now / 1000,
     editMode,
     selectedFixtureId,
-    playbackStopped && directVisualControls.size === 0,
-    currentFrame.playback_status === "playing" || directVisualControls.size > 0,
+    playbackStopped && !movementTestPreview && directVisualControls.size === 0,
+    currentFrame.playback_status === "playing"
+      || Boolean(movementTestPreview)
+      || directVisualControls.size > 0,
   );
-  stage.render();
+  stage.render(now);
   renderedFrames += 1;
   if (now - lastRender >= 500) { ui.fps.value = String(Math.round(renderedFrames * 1000 / (now - lastRender))); lastRender = now; renderedFrames = 0; }
   const renderDuration = performance.now() - now;
+  const renderInterval = stage.isCameraAnimating() ? 1000 / 60 : RENDER_INTERVAL_MS;
   window.setTimeout(
     () => requestAnimationFrame(render),
-    Math.max(0, RENDER_INTERVAL_MS - renderDuration),
+    Math.max(0, renderInterval - renderDuration),
   );
 }
 
@@ -1217,7 +1287,7 @@ function defaultTrussPlacement(fixtureId) {
     pan_center: 127,
     pan_max: 540,
     tilt_center: 127,
-    tilt_max: 540,
+    tilt_max: 180,
     ray_count: 24,
     ray_thickness: 2,
     rotation_speed: 30,
@@ -1246,4 +1316,40 @@ function preferredInitialScene(scenes) {
 function preferredPhase(scenes) {
   return scenes.find((scene) => scene.phase.toUpperCase().startsWith("INTRO"))
     ?? scenes[0];
+}
+
+function sceneForOscPhrase(scenes, rawPhrase) {
+  const loadable = scenes.filter((scene) => scene.status !== "invalid");
+  if (!loadable.length) return undefined;
+  const groupIntensity = String(loadable[0].intensity || "").toUpperCase();
+  const phraseNumber = Number(rawPhrase);
+  const numericNames = groupIntensity === "HIGH"
+    ? { 1: ["INTRO"], 2: ["UP"], 3: ["CHORUS"], 4: ["DOWN"], 5: ["OUTRO"] }
+    : { 1: ["INTRO"], 2: ["VERSE", "UP"], 3: ["CHORUS"], 4: ["BRIDGE", "DOWN"], 5: ["OUTRO"] };
+  const requestedNames = Number.isFinite(phraseNumber) && numericNames[phraseNumber]
+    ? numericNames[phraseNumber]
+    : [String(rawPhrase).trim().toUpperCase()];
+  const candidates = requestedNames.map((name, aliasIndex) => {
+    const exact = name.replace(/[^A-Z0-9]/gu, "");
+    return { exact, base: exact.replace(/[1-6]$/u, ""), aliasIndex };
+  }).filter((candidate) => candidate.exact);
+  const ranked = loadable.map((scene, sceneIndex) => {
+    const phase = String(scene.phase || "").toUpperCase().replace(/[^A-Z0-9]/gu, "");
+    let score = Number.POSITIVE_INFINITY;
+    candidates.forEach(({ exact, base, aliasIndex }) => {
+      if (phase === exact) score = Math.min(score, aliasIndex * 100);
+      else if (exact !== base && phase === base) {
+        score = Math.min(score, aliasIndex * 100 + 10);
+      } else if (phase.startsWith(base) && /^\d+$/u.test(phase.slice(base.length))) {
+        score = Math.min(
+          score,
+          aliasIndex * 100 + 20 + Number(phase.slice(base.length)),
+        );
+      }
+    });
+    return { scene, sceneIndex, score };
+  }).filter((candidate) => Number.isFinite(candidate.score));
+  ranked.sort((left, right) => left.score - right.score
+    || left.sceneIndex - right.sceneIndex);
+  return ranked[0]?.scene;
 }

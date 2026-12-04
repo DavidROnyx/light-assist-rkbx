@@ -718,6 +718,47 @@ def test_frontend_resolves_three_and_orbit_controls_from_one_import_map(
     assert "fixtureModule.removeDjStandFixture" in main_module.text
 
 
+def test_v080_simulator_controls_and_runtime_behaviours_are_preserved(
+    tmp_path: Path,
+) -> None:
+    """La séparation du Composer ne doit pas amputer le simulateur 0.8.0."""
+
+    client = TestClient(create_app(scene_root=tmp_path))
+    index = client.get("/").text
+    main = client.get("/src/main.js").text
+    placement_2d = client.get("/src/placement-2d.js").text
+
+    action_ids = ["detach-3d-open", "placement-panel-show", "dmx-dimmer-open"]
+    assert all(index.count(f'id="{action_id}"') == 1 for action_id in action_ids)
+    assert [index.index(f'id="{action_id}"') for action_id in action_ids] == sorted(
+        index.index(f'id="{action_id}"') for action_id in action_ids
+    )
+    assert 'id="dmx-dimmer-open" type="button" hidden' in index
+
+    assert 'window.addEventListener("osctransport"' in main
+    assert "sceneForOscPhrase(" in main
+    assert "applyRemoteDisplayState(" in main
+    assert "stage.isCameraAnimating" in main
+    assert "renderVisualFrame(" in main
+    assert "dmxDimmerButton.dataset.displayHidden" in main
+    assert "tilt_max: 180" in main
+
+    # Snap the fixture's resulting position, rather than only the pointer delta:
+    # this puts the primary object's centre on an actual 2D grid line.
+    assert "primaryPoint.x + current.x - drag.start.x" in placement_2d
+    assert "primaryPoint.y + current.y - drag.start.y" in placement_2d
+
+
+def test_composer_is_the_only_feature_family_removed_from_the_frontend(
+    tmp_path: Path,
+) -> None:
+    client = TestClient(create_app(scene_root=tmp_path))
+
+    assert client.get("/src/composer-ui.js").status_code == 404
+    assert client.get("/src/composer2-ui.js").status_code == 404
+    assert client.get("/api/composer/state").status_code == 404
+
+
 def test_placement_api_updates_orients_and_restores_the_active_profile(
     tmp_path: Path,
 ) -> None:
