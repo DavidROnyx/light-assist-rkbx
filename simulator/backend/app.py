@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -41,19 +42,34 @@ def create_app(
     data_paths = ApplicationDataPaths(data_root) if data_root is not None else None
     if data_paths is not None:
         data_paths.initialise()
-    profiles = FixtureProfileRepository(
+    placement_file = (
+        placement_path
+        or (data_paths.config / "placement.json" if data_paths else None)
+        or effective_root / ".simulator-placement.json"
+    )
+    patch_file = (
+        dmx_patch_path
+        or (data_paths.config / "dmx" / "patch.json" if data_paths else None)
+        or effective_root / ".simulator-dmx-patch.json"
+    )
+    fixture_profiles_root = (
         fixture_profiles_path
         or (data_paths.config / "assets" / "fixtures" if data_paths else None)
         or effective_root / ".simulator-fixtures"
     )
+    if data_paths is not None:
+        _install_default_configuration(
+            placement_file=placement_file,
+            patch_file=patch_file,
+            fixture_profiles_root=fixture_profiles_root,
+        )
+    profiles = FixtureProfileRepository(
+        fixture_profiles_root
+    )
     service = SimulatorService(
         scene_root=effective_root,
         adapter=SceneAdapter(),
-        placement_store=PlacementProfileStore(
-            placement_path
-            or (data_paths.config / "placement.json" if data_paths else None)
-            or effective_root / ".simulator-placement.json"
-        ),
+        placement_store=PlacementProfileStore(placement_file),
         preferences_path=(
             preferences_path
             or (data_paths.config / "preferences.json" if data_paths else None)
@@ -68,9 +84,7 @@ def create_app(
             or effective_root / ".simulator-dmx-interface.json"
         ),
         patch_service=PatchService(
-            dmx_patch_path
-            or (data_paths.config / "dmx" / "patch.json" if data_paths else None)
-            or effective_root / ".simulator-dmx-patch.json",
+            patch_file,
             profiles,
         ),
         fixture_profiles=profiles,
@@ -144,6 +158,41 @@ def create_app(
     app.mount("/3d-models", StaticFiles(directory=models_3d_dir), name="3d-models")
     app.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")
     return app
+
+
+def _install_default_configuration(
+    *,
+    placement_file: Path,
+    patch_file: Path,
+    fixture_profiles_root: Path,
+) -> None:
+    """Installe les réglages fournis uniquement lors de la première ouverture."""
+
+    defaults = Path(__file__).resolve().parents[1] / "assets" / "defaults"
+    if not defaults.is_dir():
+        return
+    for source, destination in (
+        (defaults / "placement.json", placement_file),
+        (defaults / "dmx-patch.json", patch_file),
+    ):
+        if source.is_file() and not destination.exists():
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
+    _copy_missing_tree(defaults / "fixtures", fixture_profiles_root)
+    _copy_missing_tree(defaults / "gobos", patch_file.parent / "gobos")
+
+
+def _copy_missing_tree(source_root: Path, destination_root: Path) -> None:
+    if not source_root.is_dir():
+        return
+    for source in source_root.rglob("*"):
+        if not source.is_file():
+            continue
+        destination = destination_root / source.relative_to(source_root)
+        if destination.exists():
+            continue
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
 
 
 def _resolve_scene_root(configured_path: Path) -> tuple[Path, Path | None]:

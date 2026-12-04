@@ -13,6 +13,7 @@ automatic lighting generator from the original application.
 - current fixture placement, movement-test, and macro editing tools
 - DMX output through Art-Net, Enttec DMX USB Pro, or Open DMX USB
 - fixture patching and direct-control tools
+- bundled first-run DMX patch and stage configuration from Lighting Assistant
 - OSC monitoring and optional remote display
 - local web interface; no cloud service is required
 
@@ -36,6 +37,10 @@ browser from opening automatically.
 
 The native build embeds the web interface, images, the `Gobos` directory, and
 the models from `3D models/` used by the desk and DJ deck.
+
+On first launch, the bundled patch, fixture profiles, Gobos, and stage layout
+are copied into the writable application data directory. Existing user
+configuration is always preserved.
 Build outputs are written to `dist/` and are intentionally excluded from Git.
 
 On macOS:

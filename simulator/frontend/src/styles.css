@@ -1065,8 +1065,8 @@ input[type="checkbox"], input[type="radio"] { min-height: auto; accent-color: va
   color: #fff;
   font-weight: 700;
 }
-.placement-panel-show { display: none; }
-.workspace.panel-hidden .placement-panel-show { display: block; }
+.placement-panel-show { position:absolute; z-index:20; top:.7rem; right:.7rem; display:none; width:auto; box-shadow:0 .4rem 1rem #0007; }
+.workspace.panel-hidden .placement-panel-show { display:block; }
 .viewport-view-actions {
   position: absolute;
   z-index: 5;

@@ -1,0 +1,503 @@
+{
+  "name": "Beam Bar",
+  "manufacturer": "BoomToneDJ",
+  "categories": [
+    "BAR"
+  ],
+  "modes": [
+    {
+      "name": "24 Channel",
+      "shortName": "24ch",
+      "channels": [
+        "Red 1",
+        "Green 1",
+        "Blue 1",
+        "Red 2",
+        "Green 2",
+        "Blue 2",
+        "Red 3",
+        "Green 3",
+        "Blue 3",
+        "Red 4",
+        "Green 4",
+        "Blue 4",
+        "Red 5",
+        "Green 5",
+        "Blue 5",
+        "Red 6",
+        "Green 6",
+        "Blue 6",
+        "Red 7",
+        "Green 7",
+        "Blue 7",
+        "Red 8",
+        "Green 8",
+        "Blue 8"
+      ]
+    }
+  ],
+  "_rekordbox": {
+    "fixture_master_id": 28544,
+    "mode_id": 14544,
+    "mode_num": 6,
+    "channels": [
+      {
+        "number": 1,
+        "type": "8Bit",
+        "name": "Red 1",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetRedLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 2,
+        "type": "8Bit",
+        "name": "Green 1",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetGreenLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 3,
+        "type": "8Bit",
+        "name": "Blue 1",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetBlueLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 4,
+        "type": "8Bit",
+        "name": "Red 2",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetRedLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 5,
+        "type": "8Bit",
+        "name": "Green 2",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetGreenLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 6,
+        "type": "8Bit",
+        "name": "Blue 2",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetBlueLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 7,
+        "type": "8Bit",
+        "name": "Red 3",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetRedLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 8,
+        "type": "8Bit",
+        "name": "Green 3",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetGreenLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 9,
+        "type": "8Bit",
+        "name": "Blue 3",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetBlueLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 10,
+        "type": "8Bit",
+        "name": "Red 4",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetRedLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 11,
+        "type": "8Bit",
+        "name": "Green 4",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetGreenLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 12,
+        "type": "8Bit",
+        "name": "Blue 4",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetBlueLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 13,
+        "type": "8Bit",
+        "name": "Red 5",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetRedLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 14,
+        "type": "8Bit",
+        "name": "Green 5",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetGreenLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 15,
+        "type": "8Bit",
+        "name": "Blue 5",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetBlueLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 16,
+        "type": "8Bit",
+        "name": "Red 6",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetRedLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 17,
+        "type": "8Bit",
+        "name": "Green 6",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetGreenLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 18,
+        "type": "8Bit",
+        "name": "Blue 6",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetBlueLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 19,
+        "type": "8Bit",
+        "name": "Red 7",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetRedLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 20,
+        "type": "8Bit",
+        "name": "Green 7",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetGreenLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 21,
+        "type": "8Bit",
+        "name": "Blue 7",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetBlueLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 22,
+        "type": "8Bit",
+        "name": "Red 8",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetRedLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 23,
+        "type": "8Bit",
+        "name": "Green 8",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetGreenLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 24,
+        "type": "8Bit",
+        "name": "Blue 8",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetBlueLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      }
+    ],
+    "wheels": {}
+  }
+}

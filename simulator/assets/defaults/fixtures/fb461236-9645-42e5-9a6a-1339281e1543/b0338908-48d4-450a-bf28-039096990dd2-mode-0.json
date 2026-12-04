@@ -1,0 +1,746 @@
+{
+  "name": "150W Mini Beam Spot LED Moving Head",
+  "manufacturer": "Hyulights",
+  "categories": [
+    "MOVING HEAD"
+  ],
+  "modes": [
+    {
+      "name": "Standard",
+      "shortName": "12ch",
+      "channels": [
+        "Pan",
+        "Pan Fine",
+        "Tilt",
+        "Tilt Fine",
+        "Pan/Tilt Speed",
+        "Dimmer",
+        "Strobe",
+        "Color Wheel",
+        "Gobo Wheel",
+        "Prism",
+        "Macro Function",
+        "Reset"
+      ]
+    }
+  ],
+  "_rekordbox": {
+    "fixture_master_id": 28964,
+    "mode_id": 43864,
+    "mode_num": 0,
+    "channels": [
+      {
+        "number": 1,
+        "type": "16BitMsb",
+        "name": "Pan",
+        "default_level": 32767,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "Pan",
+            "start_level": 0,
+            "end_level": 65535,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 2,
+        "type": "16BitLsb",
+        "name": "Pan Fine",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": []
+      },
+      {
+        "number": 3,
+        "type": "16BitMsb",
+        "name": "Tilt",
+        "default_level": 32767,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "Tilt",
+            "start_level": 0,
+            "end_level": 65535,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 4,
+        "type": "16BitLsb",
+        "name": "Tilt Fine",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": []
+      },
+      {
+        "number": 5,
+        "type": "8Bit",
+        "name": "Pan/Tilt Speed",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "SetMotionSpeed",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 6,
+        "type": "8Bit",
+        "name": "Dimmer",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetWhiteLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 7,
+        "type": "8Bit",
+        "name": "Strobe",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "SetShutterOpen",
+            "start_level": 0,
+            "end_level": 10,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetShutterStrobe",
+            "start_level": 11,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 8,
+        "type": "8Bit",
+        "name": "Color Wheel",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "SetWheelPosition",
+            "start_level": 0,
+            "end_level": 9,
+            "wheel_index": 1,
+            "start_level_position": 1.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 10,
+            "end_level": 19,
+            "wheel_index": 1,
+            "start_level_position": 2.0,
+            "end_level_position": 2.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 20,
+            "end_level": 29,
+            "wheel_index": 1,
+            "start_level_position": 3.0,
+            "end_level_position": 3.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 30,
+            "end_level": 39,
+            "wheel_index": 1,
+            "start_level_position": 4.0,
+            "end_level_position": 4.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 40,
+            "end_level": 49,
+            "wheel_index": 1,
+            "start_level_position": 5.0,
+            "end_level_position": 5.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 50,
+            "end_level": 59,
+            "wheel_index": 1,
+            "start_level_position": 7.0,
+            "end_level_position": 7.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 60,
+            "end_level": 69,
+            "wheel_index": 1,
+            "start_level_position": 8.0,
+            "end_level_position": 8.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 70,
+            "end_level": 79,
+            "wheel_index": 1,
+            "start_level_position": 6.0,
+            "end_level_position": 6.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 9,
+        "type": "8Bit",
+        "name": "Gobo Wheel",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "SetWheelPosition",
+            "start_level": 0,
+            "end_level": 9,
+            "wheel_index": 2,
+            "start_level_position": 1.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 10,
+            "end_level": 19,
+            "wheel_index": 2,
+            "start_level_position": 2.0,
+            "end_level_position": 2.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 20,
+            "end_level": 29,
+            "wheel_index": 2,
+            "start_level_position": 3.0,
+            "end_level_position": 3.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 30,
+            "end_level": 39,
+            "wheel_index": 2,
+            "start_level_position": 4.0,
+            "end_level_position": 4.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 40,
+            "end_level": 49,
+            "wheel_index": 2,
+            "start_level_position": 5.0,
+            "end_level_position": 5.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 50,
+            "end_level": 59,
+            "wheel_index": 2,
+            "start_level_position": 6.0,
+            "end_level_position": 6.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 60,
+            "end_level": 69,
+            "wheel_index": 2,
+            "start_level_position": 7.0,
+            "end_level_position": 7.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 70,
+            "end_level": 79,
+            "wheel_index": 2,
+            "start_level_position": 8.0,
+            "end_level_position": 8.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 80,
+            "end_level": 89,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 90,
+            "end_level": 99,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 100,
+            "end_level": 109,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 110,
+            "end_level": 119,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 120,
+            "end_level": 129,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 130,
+            "end_level": 139,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 140,
+            "end_level": 149,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 10,
+        "type": "8Bit",
+        "name": "Prism",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "SetWheelPosition",
+            "start_level": 0,
+            "end_level": 127,
+            "wheel_index": 3,
+            "start_level_position": 1.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelFramePosition",
+            "start_level": 0,
+            "end_level": 135,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelPosition",
+            "start_level": 128,
+            "end_level": 255,
+            "wheel_index": 3,
+            "start_level_position": 2.0,
+            "end_level_position": 2.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWheelFrameSpinDirection",
+            "start_level": 136,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 11,
+        "type": "8Bit",
+        "name": "Macro Function",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "SelectMacro",
+            "start_level": 0,
+            "end_level": 29,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SelectMacro",
+            "start_level": 30,
+            "end_level": 59,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SelectMacro",
+            "start_level": 60,
+            "end_level": 89,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SelectMacro",
+            "start_level": 90,
+            "end_level": 119,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SelectMacro",
+            "start_level": 120,
+            "end_level": 149,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SelectMacro",
+            "start_level": 150,
+            "end_level": 179,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SelectMacro",
+            "start_level": 180,
+            "end_level": 209,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SelectMacro",
+            "start_level": 210,
+            "end_level": 239,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SelectMacro",
+            "start_level": 240,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 12,
+        "type": "8Bit",
+        "name": "Reset",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "NoFunction",
+            "start_level": 0,
+            "end_level": 249,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Reset",
+            "start_level": 250,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      }
+    ],
+    "wheels": {
+      "1": [
+        {
+          "position": 1,
+          "identifier": "",
+          "slot_type": 0,
+          "name": "White",
+          "rgb": [
+            255,
+            255,
+            255
+          ]
+        },
+        {
+          "position": 2,
+          "identifier": "9cd91047-1d04-4034-8e08-d4dd6bbb1e1b",
+          "slot_type": 1,
+          "name": "Red",
+          "rgb": [
+            213,
+            0,
+            0
+          ]
+        },
+        {
+          "position": 3,
+          "identifier": "91b94d9f-823d-49e1-8db7-ade218f4b041",
+          "slot_type": 1,
+          "name": "Orange",
+          "rgb": [
+            255,
+            96,
+            0
+          ]
+        },
+        {
+          "position": 4,
+          "identifier": "a6917fda-23b0-4543-a1ec-1cb3bc3885e5",
+          "slot_type": 1,
+          "name": "Yellow",
+          "rgb": [
+            255,
+            255,
+            0
+          ]
+        },
+        {
+          "position": 5,
+          "identifier": "80793dfe-d747-4ff7-9fee-934539eea7f2",
+          "slot_type": 1,
+          "name": "Light Green",
+          "rgb": [
+            102,
+            255,
+            125
+          ]
+        },
+        {
+          "position": 6,
+          "identifier": "e96fda36-9b19-48f8-8035-fd0a1df3a339",
+          "slot_type": 1,
+          "name": "Aqua",
+          "rgb": [
+            0,
+            253,
+            227
+          ]
+        },
+        {
+          "position": 7,
+          "identifier": "be6b3e82-76a6-45a3-a833-9284c029eb51",
+          "slot_type": 1,
+          "name": "Blue",
+          "rgb": [
+            0,
+            0,
+            255
+          ]
+        },
+        {
+          "position": 8,
+          "identifier": "05522643-db20-4964-a8bd-c6a35c62b137",
+          "slot_type": 1,
+          "name": "Magenta",
+          "rgb": [
+            255,
+            0,
+            255
+          ]
+        }
+      ],
+      "2": [
+        {
+          "position": 1,
+          "identifier": "",
+          "slot_type": 0,
+          "name": "",
+          "rgb": null
+        },
+        {
+          "position": 2,
+          "identifier": "",
+          "slot_type": 2,
+          "name": "",
+          "rgb": null
+        },
+        {
+          "position": 3,
+          "identifier": "",
+          "slot_type": 2,
+          "name": "",
+          "rgb": null
+        },
+        {
+          "position": 4,
+          "identifier": "",
+          "slot_type": 2,
+          "name": "",
+          "rgb": null
+        },
+        {
+          "position": 5,
+          "identifier": "",
+          "slot_type": 2,
+          "name": "",
+          "rgb": null
+        },
+        {
+          "position": 6,
+          "identifier": "",
+          "slot_type": 2,
+          "name": "",
+          "rgb": null
+        },
+        {
+          "position": 7,
+          "identifier": "",
+          "slot_type": 2,
+          "name": "",
+          "rgb": null
+        },
+        {
+          "position": 8,
+          "identifier": "",
+          "slot_type": 2,
+          "name": "",
+          "rgb": null
+        }
+      ],
+      "3": [
+        {
+          "position": 1,
+          "identifier": "",
+          "slot_type": 0,
+          "name": "",
+          "rgb": null
+        },
+        {
+          "position": 2,
+          "identifier": "",
+          "slot_type": 2,
+          "name": "",
+          "rgb": null
+        }
+      ]
+    }
+  }
+}

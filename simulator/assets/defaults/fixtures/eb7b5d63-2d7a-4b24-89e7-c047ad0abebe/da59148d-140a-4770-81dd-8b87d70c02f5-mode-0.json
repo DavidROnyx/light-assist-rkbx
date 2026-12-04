@@ -1,0 +1,83 @@
+{
+  "name": "STROBE132LED",
+  "manufacturer": "Ibiza",
+  "categories": [
+    "STOROBO"
+  ],
+  "modes": [
+    {
+      "name": "Standard",
+      "shortName": "2ch",
+      "channels": [
+        "Dimmer",
+        "Flash Speed"
+      ]
+    }
+  ],
+  "_rekordbox": {
+    "fixture_master_id": 16737,
+    "mode_id": 43983,
+    "mode_num": 0,
+    "channels": [
+      {
+        "number": 1,
+        "type": "8Bit",
+        "name": "Dimmer",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetWhiteLightLevel",
+            "start_level": 0,
+            "end_level": 0,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetWhiteLightLevel",
+            "start_level": 1,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 2,
+        "type": "8Bit",
+        "name": "Flash Speed",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "SetShutterOpen",
+            "start_level": 0,
+            "end_level": 0,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetShutterStrobe",
+            "start_level": 1,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      }
+    ],
+    "wheels": {}
+  }
+}

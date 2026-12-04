@@ -1,0 +1,213 @@
+{
+  "name": "LED Magic Ball DMX",
+  "manufacturer": "ETEC",
+  "categories": [
+    "EFFECT"
+  ],
+  "modes": [
+    {
+      "name": "Standard",
+      "shortName": "7ch",
+      "channels": [
+        "Dimmer",
+        "Red",
+        "Green",
+        "Blue",
+        "Strobe",
+        "Motor",
+        "Automatic Programs"
+      ]
+    }
+  ],
+  "_rekordbox": {
+    "fixture_master_id": 20697,
+    "mode_id": 34231,
+    "mode_num": 0,
+    "channels": [
+      {
+        "number": 1,
+        "type": "8Bit",
+        "name": "Dimmer",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetLightIntensityLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 2,
+        "type": "8Bit",
+        "name": "Red",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetRedLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 3,
+        "type": "8Bit",
+        "name": "Green",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetGreenLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 4,
+        "type": "8Bit",
+        "name": "Blue",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetBlueLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 5,
+        "type": "8Bit",
+        "name": "Strobe",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "SetShutterOpen",
+            "start_level": 0,
+            "end_level": 0,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetShutterStrobe",
+            "start_level": 1,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 6,
+        "type": "8Bit",
+        "name": "Motor",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "CustomCommand",
+            "start_level": 0,
+            "end_level": 4,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "CustomCommand",
+            "start_level": 5,
+            "end_level": 127,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "CustomCommand",
+            "start_level": 128,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 7,
+        "type": "8Bit",
+        "name": "Automatic Programs",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "NoFunction",
+            "start_level": 0,
+            "end_level": 5,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "CustomCommand",
+            "start_level": 6,
+            "end_level": 250,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "CustomCommand",
+            "start_level": 251,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      }
+    ],
+    "wheels": {}
+  }
+}

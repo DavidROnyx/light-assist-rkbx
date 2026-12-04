@@ -1,0 +1,383 @@
+{
+  "name": "500mW RGB Laser",
+  "manufacturer": "Alien",
+  "categories": [
+    "LASER"
+  ],
+  "modes": [
+    {
+      "name": "Standard Mode",
+      "shortName": "10ch",
+      "channels": [
+        "Mode Selection",
+        "Pattern",
+        "Angle Control",
+        "Horizontal Angle",
+        "Vertical Angle",
+        "Horizontal Position",
+        "Vertical Position",
+        "Size Control",
+        "Color Control",
+        "Node Control"
+      ]
+    }
+  ],
+  "_rekordbox": {
+    "fixture_master_id": 23791,
+    "mode_id": 4530,
+    "mode_num": 0,
+    "channels": [
+      {
+        "number": 1,
+        "type": "8Bit",
+        "name": "Mode Selection",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "CustomCommand",
+            "start_level": 0,
+            "end_level": 63,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Macro",
+            "start_level": 64,
+            "end_level": 127,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Macro",
+            "start_level": 128,
+            "end_level": 191,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "CustomCommand",
+            "start_level": 192,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 2,
+        "type": "8Bit",
+        "name": "Pattern",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "CustomCommand",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 3,
+        "type": "8Bit",
+        "name": "Angle Control",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "CustomCommand",
+            "start_level": 0,
+            "end_level": 127,
+            "wheel_index": 0,
+            "start_level_position": 1.0,
+            "end_level_position": 1.0,
+            "description": "rotate-regular",
+            "color": 0
+          },
+          {
+            "function": "CustomCommand",
+            "start_level": 128,
+            "end_level": 191,
+            "wheel_index": 0,
+            "start_level_position": 1.0,
+            "end_level_position": 1.0,
+            "description": "rotate-regular",
+            "color": 0
+          },
+          {
+            "function": "CustomCommand",
+            "start_level": 192,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 1.0,
+            "end_level_position": 1.0,
+            "description": "rotate-regular",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 4,
+        "type": "8Bit",
+        "name": "Horizontal Angle",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "CustomCommand",
+            "start_level": 0,
+            "end_level": 127,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "CustomCommand",
+            "start_level": 128,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 5,
+        "type": "8Bit",
+        "name": "Vertical Angle",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "CustomCommand",
+            "start_level": 0,
+            "end_level": 127,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "CustomCommand",
+            "start_level": 128,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 6,
+        "type": "8Bit",
+        "name": "Horizontal Position",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "CustomCommand",
+            "start_level": 0,
+            "end_level": 127,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "CustomCommand",
+            "start_level": 128,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 7,
+        "type": "8Bit",
+        "name": "Vertical Position",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "CustomCommand",
+            "start_level": 0,
+            "end_level": 127,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "CustomCommand",
+            "start_level": 128,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 8,
+        "type": "8Bit",
+        "name": "Size Control",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "CustomCommand",
+            "start_level": 0,
+            "end_level": 63,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Macro",
+            "start_level": 64,
+            "end_level": 127,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Macro",
+            "start_level": 128,
+            "end_level": 191,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "CustomCommand",
+            "start_level": 192,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 9,
+        "type": "8Bit",
+        "name": "Color Control",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "CustomCommand",
+            "start_level": 0,
+            "end_level": 63,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Macro",
+            "start_level": 64,
+            "end_level": 127,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Macro",
+            "start_level": 128,
+            "end_level": 191,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "CustomCommand",
+            "start_level": 192,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 10,
+        "type": "8Bit",
+        "name": "Node Control",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "CustomCommand",
+            "start_level": 0,
+            "end_level": 127,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "CustomCommand",
+            "start_level": 128,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      }
+    ],
+    "wheels": {}
+  }
+}

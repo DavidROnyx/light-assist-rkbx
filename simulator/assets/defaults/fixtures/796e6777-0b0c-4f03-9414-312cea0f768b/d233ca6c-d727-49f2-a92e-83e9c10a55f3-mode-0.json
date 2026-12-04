@@ -1,0 +1,283 @@
+{
+  "name": "LED Par Light 18x18W 6in1",
+  "manufacturer": "Unknown",
+  "categories": [
+    "PAR"
+  ],
+  "modes": [
+    {
+      "name": "10 Channel Mode",
+      "shortName": "10ch",
+      "channels": [
+        "Total Dimmer",
+        "R Dimmer",
+        "G Dimmer",
+        "B Dimmer",
+        "W Dimmer",
+        "A Dimmer",
+        "U Dimmer",
+        "Total Strobe",
+        "Function Choice",
+        "Function/Speed"
+      ]
+    }
+  ],
+  "_rekordbox": {
+    "fixture_master_id": 14326,
+    "mode_id": 81481,
+    "mode_num": 0,
+    "channels": [
+      {
+        "number": 1,
+        "type": "8Bit",
+        "name": "Total Dimmer",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetLightIntensityLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 2,
+        "type": "8Bit",
+        "name": "R Dimmer",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetRedLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 3,
+        "type": "8Bit",
+        "name": "G Dimmer",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetGreenLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 4,
+        "type": "8Bit",
+        "name": "B Dimmer",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetBlueLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 5,
+        "type": "8Bit",
+        "name": "W Dimmer",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetWhiteLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 6,
+        "type": "8Bit",
+        "name": "A Dimmer",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetAuxColor1LightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 7,
+        "type": "8Bit",
+        "name": "U Dimmer",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetAuxColor2LightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 8,
+        "type": "8Bit",
+        "name": "Total Strobe",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "SetShutterOpen",
+            "start_level": 0,
+            "end_level": 0,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetShutterStrobe",
+            "start_level": 1,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 9,
+        "type": "8Bit",
+        "name": "Function Choice",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "NoFunction",
+            "start_level": 0,
+            "end_level": 50,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Macro",
+            "start_level": 51,
+            "end_level": 100,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Macro",
+            "start_level": 101,
+            "end_level": 150,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Macro",
+            "start_level": 151,
+            "end_level": 200,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Macro",
+            "start_level": 201,
+            "end_level": 250,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Macro",
+            "start_level": 251,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 10,
+        "type": "8Bit",
+        "name": "Function/Speed",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "CustomCommand",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      }
+    ],
+    "wheels": {}
+  }
+}

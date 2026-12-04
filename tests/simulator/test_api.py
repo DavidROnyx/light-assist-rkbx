@@ -1269,6 +1269,47 @@ def test_dmx_interface_save_reports_storage_errors_as_json(
     )
 
 
+def test_native_data_directory_receives_the_bundled_stage_defaults(
+    tmp_path: Path,
+) -> None:
+    data_root = tmp_path / "application-data"
+    client = TestClient(
+        create_app(scene_root=tmp_path / "scenes", data_root=data_root)
+    )
+
+    patch = client.get("/api/dmx/patch").json()
+    placements = client.get("/api/placements").json()
+
+    assert len(patch["entries"]) == 18
+    assert len(placements["fixtures"]) == 33
+    assert client.get("/api/visual-rig").status_code == 200
+    assert (data_root / "config" / "dmx" / "patch.json").is_file()
+    assert (data_root / "config" / "placement.json").is_file()
+    assert len(list((data_root / "config" / "assets" / "fixtures").rglob("*.json"))) == 10
+    assert len(list((data_root / "config" / "dmx" / "gobos").glob("*.svg"))) == 7
+
+
+def test_bundled_defaults_never_replace_an_existing_configuration(
+    tmp_path: Path,
+) -> None:
+    data_root = tmp_path / "application-data"
+    patch_path = data_root / "config" / "dmx" / "patch.json"
+    placement_path = data_root / "config" / "placement.json"
+    patch_path.parent.mkdir(parents=True)
+    placement_path.parent.mkdir(parents=True, exist_ok=True)
+    patch_path.write_text('{"schema_version": 1, "entries": []}\n')
+    placement_path.write_text('{"schema_version": 2, "fixtures": []}\n')
+
+    client = TestClient(
+        create_app(scene_root=tmp_path / "scenes", data_root=data_root)
+    )
+
+    assert client.get("/api/dmx/patch").json()["entries"] == []
+    assert client.get("/api/placements").json()["fixtures"] != []
+    assert '"entries": []' in patch_path.read_text()
+    assert '"fixtures": []' in placement_path.read_text()
+
+
 def test_artnet_connection_test_sends_a_safe_blackout_packet(
     tmp_path: Path,
     monkeypatch,

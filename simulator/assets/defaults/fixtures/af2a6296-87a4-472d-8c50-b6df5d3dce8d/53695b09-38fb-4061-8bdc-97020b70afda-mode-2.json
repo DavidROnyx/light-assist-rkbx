@@ -1,0 +1,391 @@
+{
+  "name": "Moving Head Light 7x10W RGBW LED",
+  "manufacturer": "U King",
+  "categories": [
+    "MOVING HEAD"
+  ],
+  "modes": [
+    {
+      "name": "14 Channel Mode",
+      "shortName": "14ch",
+      "channels": [
+        "Pan",
+        "Pan Fine",
+        "Tilt",
+        "Tilt Fine",
+        "Pan / Tilt speed",
+        "Dimmer / Strobe",
+        "Red",
+        "Green",
+        "Blue",
+        "White",
+        "Color change",
+        "Color change speed",
+        "Macro / Sound control",
+        "Reset"
+      ]
+    }
+  ],
+  "_rekordbox": {
+    "fixture_master_id": 13707,
+    "mode_id": 79506,
+    "mode_num": 2,
+    "channels": [
+      {
+        "number": 1,
+        "type": "16BitMsb",
+        "name": "Pan",
+        "default_level": 32767,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "Pan",
+            "start_level": 0,
+            "end_level": 65535,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 2,
+        "type": "16BitLsb",
+        "name": "Pan Fine",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": []
+      },
+      {
+        "number": 3,
+        "type": "16BitMsb",
+        "name": "Tilt",
+        "default_level": 32767,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "Tilt",
+            "start_level": 0,
+            "end_level": 65535,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 4,
+        "type": "16BitLsb",
+        "name": "Tilt Fine",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": []
+      },
+      {
+        "number": 5,
+        "type": "8Bit",
+        "name": "Pan / Tilt speed",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "SetMotionSpeed",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 6,
+        "type": "8Bit",
+        "name": "Dimmer / Strobe",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetLightIntensityLevel",
+            "start_level": 0,
+            "end_level": 9,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetShutterOpen",
+            "start_level": 0,
+            "end_level": 134,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetLightIntensityLevel",
+            "start_level": 10,
+            "end_level": 134,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetShutterStrobe",
+            "start_level": 135,
+            "end_level": 239,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetLightIntensityLevel",
+            "start_level": 135,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 1.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "SetShutterOpen",
+            "start_level": 240,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 7,
+        "type": "8Bit",
+        "name": "Red",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetRedLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 8,
+        "type": "8Bit",
+        "name": "Green",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetGreenLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 9,
+        "type": "8Bit",
+        "name": "Blue",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetBlueLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 10,
+        "type": "8Bit",
+        "name": "White",
+        "default_level": 0,
+        "locate_level": 255,
+        "capabilities": [
+          {
+            "function": "SetWhiteLightLevel",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 1.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 11,
+        "type": "8Bit",
+        "name": "Color change",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "NoFunction",
+            "start_level": 0,
+            "end_level": 7,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Macro",
+            "start_level": 8,
+            "end_level": 231,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Macro",
+            "start_level": 232,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 12,
+        "type": "8Bit",
+        "name": "Color change speed",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "CustomCommand",
+            "start_level": 0,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 13,
+        "type": "8Bit",
+        "name": "Macro / Sound control",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "NoFunction",
+            "start_level": 0,
+            "end_level": 7,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Macro",
+            "start_level": 8,
+            "end_level": 127,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Macro",
+            "start_level": 128,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      },
+      {
+        "number": 14,
+        "type": "8Bit",
+        "name": "Reset",
+        "default_level": 0,
+        "locate_level": 0,
+        "capabilities": [
+          {
+            "function": "NoFunction",
+            "start_level": 0,
+            "end_level": 149,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "Reset",
+            "start_level": 150,
+            "end_level": 200,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          },
+          {
+            "function": "NoFunction",
+            "start_level": 201,
+            "end_level": 255,
+            "wheel_index": 0,
+            "start_level_position": 0.0,
+            "end_level_position": 0.0,
+            "description": "",
+            "color": 0
+          }
+        ]
+      }
+    ],
+    "wheels": {}
+  }
+}

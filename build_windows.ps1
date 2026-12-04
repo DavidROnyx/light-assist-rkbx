@@ -79,6 +79,7 @@ $Arguments = @(
     "--add-data", "images;images",
     "--add-data", "Gobos;Gobos",
     "--add-data", "3D models;3D models",
+    "--add-data", "simulator\assets;simulator\assets",
     "--copy-metadata", "light-assist-rkbx",
     "--collect-all", "webview",
     "--hidden-import", "webview.platforms.winforms",

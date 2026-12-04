@@ -47,7 +47,7 @@ where = [".", "src"]
 include = ["simulator*", "rblg*"]
 
 [tool.setuptools.package-data]
-simulator = ["frontend/**/*", "assets/images/*"]
+simulator = ["frontend/**/*", "assets/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

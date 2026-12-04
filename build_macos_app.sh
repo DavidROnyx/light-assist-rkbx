@@ -74,6 +74,7 @@ done
   --include-data-dir="images=images" \
   --include-data-dir="Gobos=Gobos" \
   --include-data-dir="3D models=3D models" \
+  --include-data-dir="simulator/assets=simulator/assets" \
   --nofollow-import-to=mypy \
   --python-flag=no_docstrings \
   --include-module="webview.platforms.cocoa" \
