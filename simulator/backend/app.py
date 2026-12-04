@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 from pathlib import Path
 
@@ -62,6 +63,9 @@ def create_app(
             placement_file=placement_file,
             patch_file=patch_file,
             fixture_profiles_root=fixture_profiles_root,
+            preferences_file=(
+                preferences_path or data_paths.config / "preferences.json"
+            ),
         )
     profiles = FixtureProfileRepository(
         fixture_profiles_root
@@ -165,6 +169,7 @@ def _install_default_configuration(
     placement_file: Path,
     patch_file: Path,
     fixture_profiles_root: Path,
+    preferences_file: Path,
 ) -> None:
     """Installe les réglages fournis uniquement lors de la première ouverture."""
 
@@ -174,12 +179,30 @@ def _install_default_configuration(
     for source, destination in (
         (defaults / "placement.json", placement_file),
         (defaults / "dmx-patch.json", patch_file),
+        (defaults / "preferences.json", preferences_file),
     ):
         if source.is_file() and not destination.exists():
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, destination)
+    _replace_known_incorrect_stage_default(defaults / "placement.json", placement_file)
     _copy_missing_tree(defaults / "fixtures", fixture_profiles_root)
     _copy_missing_tree(defaults / "gobos", patch_file.parent / "gobos")
+
+
+def _replace_known_incorrect_stage_default(source: Path, destination: Path) -> None:
+    """Corrige uniquement le profil livré avant l'audit, jamais un profil modifié."""
+
+    incorrect_default_sha256 = (
+        "0a7ec48098c024e67664034ee1d3c67dbb105f1d106b084f04319f8732011a11"
+    )
+    if not source.is_file() or not destination.is_file():
+        return
+    current_digest = hashlib.sha256(destination.read_bytes()).hexdigest()
+    if current_digest != incorrect_default_sha256:
+        return
+    temporary = destination.with_suffix(destination.suffix + ".tmp")
+    shutil.copy2(source, temporary)
+    temporary.replace(destination)
 
 
 def _copy_missing_tree(source_root: Path, destination_root: Path) -> None:

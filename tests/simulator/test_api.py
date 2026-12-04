@@ -1327,12 +1327,20 @@ def test_native_data_directory_receives_the_bundled_stage_defaults(
 
     patch = client.get("/api/dmx/patch").json()
     placements = client.get("/api/placements").json()
+    preferences = client.get("/api/preferences").json()
 
     assert len(patch["entries"]) == 18
     assert len(placements["fixtures"]) == 33
+    moving_heads = placements["fixtures"][4:8]
+    assert all(item["pan_limit_min"] == 0 for item in moving_heads)
+    assert all(item["pan_limit_max"] == 255 for item in moving_heads)
+    assert all(item["tilt_limit_max"] == 255 for item in moving_heads)
+    assert preferences["link_rotate_with_prism"] is False
+    assert preferences["show_dmx_dimmer_button"] is True
     assert client.get("/api/visual-rig").status_code == 200
     assert (data_root / "config" / "dmx" / "patch.json").is_file()
     assert (data_root / "config" / "placement.json").is_file()
+    assert (data_root / "config" / "preferences.json").is_file()
     assert len(list((data_root / "config" / "assets" / "fixtures").rglob("*.json"))) == 10
     assert len(list((data_root / "config" / "dmx" / "gobos").glob("*.svg"))) == 7
 
