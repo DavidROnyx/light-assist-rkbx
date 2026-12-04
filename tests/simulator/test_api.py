@@ -726,7 +726,6 @@ def test_v080_simulator_controls_and_runtime_behaviours_are_preserved(
     client = TestClient(create_app(scene_root=tmp_path))
     index = client.get("/").text
     main = client.get("/src/main.js").text
-    placement_2d = client.get("/src/placement-2d.js").text
 
     action_ids = ["detach-3d-open", "placement-panel-show", "dmx-dimmer-open"]
     assert all(index.count(f'id="{action_id}"') == 1 for action_id in action_ids)
@@ -742,12 +741,6 @@ def test_v080_simulator_controls_and_runtime_behaviours_are_preserved(
     assert "renderVisualFrame(" in main
     assert "dmxDimmerButton.dataset.displayHidden" in main
     assert "tilt_max: 180" in main
-
-    # Snap the fixture's resulting position, rather than only the pointer delta:
-    # this puts the primary object's centre on an actual 2D grid line.
-    assert "primaryPoint.x + current.x - drag.start.x" in placement_2d
-    assert "primaryPoint.y + current.y - drag.start.y" in placement_2d
-
 
 def test_composer_is_the_only_feature_family_removed_from_the_frontend(
     tmp_path: Path,

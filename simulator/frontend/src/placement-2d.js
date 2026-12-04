@@ -117,17 +117,9 @@ export function setupPlacement2d({
         return;
       }
       if (!drag || drag.svg !== svg) return;
-      const current = svgPoint(svg, event);
-      const primaryPosition = drag.initialPositions.get(drag.fixtureId);
-      const primaryPoint = project(primaryPosition, drag.view);
-      const snappedPrimary = snappedPoint({
-        x: primaryPoint.x + current.x - drag.start.x,
-        y: primaryPoint.y + current.y - drag.start.y,
-      });
-      const delta = {
-        x: snappedPrimary.x - primaryPoint.x,
-        y: snappedPrimary.y - primaryPoint.y,
-      };
+      const start = snappedPoint(drag.start);
+      const current = snappedPoint(svgPoint(svg, event));
+      const delta = { x: current.x - start.x, y: current.y - start.y };
       drag.fixtureIds.forEach((fixtureId) => {
         const placement = placements.find((item) => item.fixture_id === fixtureId);
         const initialPosition = drag.initialPositions.get(fixtureId);
