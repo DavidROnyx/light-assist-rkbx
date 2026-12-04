@@ -1,8 +1,7 @@
 # Light Assist RKBX
 
-Light Assist RKBX is a standalone 3D and DMX simulator for lighting scenes created
-for RB-compatible lighting workflows. It contains neither the Composer nor the
-automatic lighting generator from the original application.
+Light Assist RKBX is a standalone 3D and DMX simulator for lighting scenes used
+in RB-compatible lighting workflows.
 
 ## Features
 
@@ -74,9 +73,8 @@ For development:
 
 ## Project scope
 
-The small `src/rblg` package is limited to XML parsing, serialisation, and
-database interoperability required by the simulator. It does not contain scene,
-palette, movement, brightness, or library generation code.
+The small `src/rblg` package provides the XML parsing, serialisation, and
+database interoperability required by the simulator.
 
 The application is an independent community project and is not affiliated with
 or endorsed by AlphaTheta Corporation. Rekordbox is a trademark of its

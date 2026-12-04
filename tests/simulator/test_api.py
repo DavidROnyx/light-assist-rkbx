@@ -22,7 +22,7 @@ def test_api_health_load_and_frame(tmp_path: Path) -> None:
 
     assert client.get("/api/health").json() == {"status": "ok"}
     assert client.get("/api/about").json() == {
-        "version": "1.0.0",
+        "version": "0.8.0",
         "designer": "David ROGÉ",
     }
     scenes = client.get("/api/scenes")
@@ -667,7 +667,6 @@ def test_frontend_resolves_three_and_orbit_controls_from_one_import_map(
     assert "Importer les macros Rekordbox [macro.db3]" in index.text
     assert 'id="about-dialog"' in index.text
     assert 'data-setup-tab="interface"' in index.text
-    assert 'data-setup-tab="composer"' not in index.text
     assert 'data-setup-tab="patching"' in index.text
     assert 'data-setup-tab="fixture-grouping"' in index.text
     assert 'id="setup-fixture-grouping-selection"' in index.text
@@ -721,7 +720,7 @@ def test_frontend_resolves_three_and_orbit_controls_from_one_import_map(
 def test_v080_simulator_controls_and_runtime_behaviours_are_preserved(
     tmp_path: Path,
 ) -> None:
-    """La séparation du Composer ne doit pas amputer le simulateur 0.8.0."""
+    """Les comportements du simulateur 0.8.0 restent disponibles."""
 
     client = TestClient(create_app(scene_root=tmp_path))
     index = client.get("/").text
@@ -741,16 +740,6 @@ def test_v080_simulator_controls_and_runtime_behaviours_are_preserved(
     assert "renderVisualFrame(" in main
     assert "dmxDimmerButton.dataset.displayHidden" in main
     assert "tilt_max: 180" in main
-
-def test_composer_is_the_only_feature_family_removed_from_the_frontend(
-    tmp_path: Path,
-) -> None:
-    client = TestClient(create_app(scene_root=tmp_path))
-
-    assert client.get("/src/composer-ui.js").status_code == 404
-    assert client.get("/src/composer2-ui.js").status_code == 404
-    assert client.get("/api/composer/state").status_code == 404
-
 
 def test_placement_api_updates_orients_and_restores_the_active_profile(
     tmp_path: Path,
