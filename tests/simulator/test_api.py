@@ -759,6 +759,22 @@ def test_composer_is_the_only_feature_family_removed_from_the_frontend(
     assert client.get("/api/composer/state").status_code == 404
 
 
+def test_prism_keeps_a_diffuse_beam_and_a_normalised_projection(
+    tmp_path: Path,
+) -> None:
+    """Le prisme ne doit ni masquer le volume ni multiplier son ouverture."""
+
+    client = TestClient(create_app(scene_root=tmp_path))
+    beams = client.get("/src/beams.js").text
+
+    assert "const PRISM_EXTENT = PRISM_OUTER_RADIUS + PRISM_COPY_SCALE" in beams
+    assert "mesh.visible = !hasGobo || supplementalCone" in beams
+    assert "mesh.visible = intensity > 0.005 && (!hasGobo || supplementalCone)" in beams
+    assert "+ offsetX * spreadRadius) / PRISM_EXTENT" in beams
+    assert "+ offsetZ * spreadRadius) / PRISM_EXTENT" in beams
+    assert "? prismLightAngle" not in beams
+
+
 def test_placement_api_updates_orients_and_restores_the_active_profile(
     tmp_path: Path,
 ) -> None:
