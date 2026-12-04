@@ -381,7 +381,7 @@ async function initialiseRenderer() {
       return;
     }
     selectedFixtureId = fixtureId;
-    if (!fixtureId.startsWith("truss-")) debugUi.selectFixture(fixtureId);
+    if (!isScenicPlacementId(fixtureId)) debugUi.selectFixture(fixtureId);
     const fixture = fixtures.get(fixtureId);
     if (!fixture) return;
     placement2d?.select(fixtureId);
@@ -447,15 +447,22 @@ async function initialiseRenderer() {
     ));
     [...fixtures.entries()]
       .filter(([fixtureId, fixture]) =>
-        fixture.type === "truss" && !loadedIds.has(fixtureId))
+        isScenicFixture(fixture) && !loadedIds.has(fixtureId))
       .forEach(([fixtureId]) => {
-        fixtureModule.removeTrussFixture(fixtures, fixtureId);
+        if (fixtures.get(fixtureId)?.type === "dj_stand") {
+          fixtureModule.removeDjStandFixture(fixtures, fixtureId);
+        } else {
+          fixtureModule.removeTrussFixture(fixtures, fixtureId);
+        }
         beams.delete(fixtureId);
       });
     loaded.fixtures.forEach((placement) => {
       let fixture = fixtures.get(placement.fixture_id);
       if (!fixture && placement.fixture_id.startsWith("truss-")) {
         fixture = fixtureModule.addTrussFixture(stage.scene, fixtures, placement);
+      }
+      if (!fixture && placement.fixture_id.startsWith("dj-stand-")) {
+        fixture = fixtureModule.addDjStandFixture(stage.scene, fixtures, placement);
       }
       if (fixture) fixtureModule.applyPlacement(fixture, placement);
     });
@@ -533,10 +540,39 @@ async function initialiseRenderer() {
       placement2d?.render();
       return loaded;
     }),
+    onAddDjStand: () => runUndoable(async () => {
+      const currentProfile = await getPlacements();
+      const fixtureId = nextScenicId(currentProfile.fixtures, "dj-stand");
+      const placement = defaultDjStandPlacement(fixtureId);
+      const loaded = await loadPlacements({
+        ...currentProfile,
+        fixtures: [...currentProfile.fixtures, placement],
+      });
+      fixtureModule.addDjStandFixture(stage.scene, fixtures, placement);
+      refreshSelectable();
+      placement2d?.render();
+      return { profile: loaded, fixtureId };
+    }),
+    onRemoveDjStand: (fixtureId) => runUndoable(async () => {
+      const currentProfile = await getPlacements();
+      const loaded = await loadPlacements({
+        ...currentProfile,
+        fixtures: currentProfile.fixtures.filter(
+          (placement) => placement.fixture_id !== fixtureId,
+        ),
+      });
+      stage.clearGizmo();
+      stage.showFixtureHelpers(undefined, false);
+      fixtureModule.removeDjStandFixture(fixtures, fixtureId);
+      refreshSelectable();
+      placement2d?.render();
+      return loaded;
+    }),
     onBeginAction: beginUndoAction,
     onEndAction: endUndoAction,
     fixtureType: (fixtureId) => fixtures.get(fixtureId)?.type
-      || (fixtureId?.startsWith("truss-") ? "truss" : "par"),
+      || scenicFixtureType(fixtureId)
+      || "par",
     fixtureLabel: visualFixtureLabel,
   });
   const rotationSnap = document.querySelector("#rotation-snap");
@@ -561,7 +597,8 @@ async function initialiseRenderer() {
     onBeginAction: beginUndoAction,
     onEndAction: endUndoAction,
     fixtureType: (fixtureId) => fixtures.get(fixtureId)?.type
-      || (fixtureId?.startsWith("truss-") ? "truss" : "par"),
+      || scenicFixtureType(fixtureId)
+      || "par",
     fixtureLabel: visualFixtureLabel,
   });
   window.addEventListener("dmxpatchchange", async () => {
@@ -1051,6 +1088,12 @@ function physicalDebugFixtures(debugFixtures, definitions) {
 }
 
 function visualFixtureLabel(fixtureId) {
+  if (fixtureId?.startsWith("dj-stand-")) {
+    return `DJ stand ${fixtureId.slice("dj-stand-".length)}`;
+  }
+  if (fixtureId?.startsWith("truss-")) {
+    return `Truss ${fixtureId.slice("truss-".length)}`;
+  }
   return visualDefinitions.find((item) => item.fixture_id === fixtureId)?.label
     || fixtureId;
 }
@@ -1138,6 +1181,27 @@ function nextTrussId(placements) {
   return `truss-${index}`;
 }
 
+function nextScenicId(placements, prefix) {
+  const used = new Set(placements.map((placement) => placement.fixture_id));
+  let index = 1;
+  while (used.has(`${prefix}-${index}`)) index += 1;
+  return `${prefix}-${index}`;
+}
+
+function scenicFixtureType(fixtureId) {
+  if (fixtureId?.startsWith("truss-")) return "truss";
+  if (fixtureId?.startsWith("dj-stand-")) return "dj_stand";
+  return undefined;
+}
+
+function isScenicPlacementId(fixtureId) {
+  return Boolean(scenicFixtureType(fixtureId));
+}
+
+function isScenicFixture(fixture) {
+  return fixture?.type === "truss" || fixture?.type === "dj_stand";
+}
+
 function defaultTrussPlacement(fixtureId) {
   return {
     fixture_id: fixtureId,
@@ -1162,6 +1226,14 @@ function defaultTrussPlacement(fixtureId) {
     tilt_offset: 0,
     invert_pan: false,
     invert_tilt: false,
+  };
+}
+
+function defaultDjStandPlacement(fixtureId) {
+  return {
+    ...defaultTrussPlacement(fixtureId),
+    position: { x: 0, y: 0, z: 2.5 },
+    beam_length: 3.2,
   };
 }
 

@@ -645,6 +645,7 @@ def test_frontend_resolves_three_and_orbit_controls_from_one_import_map(
     scene_module = client.get("/src/scene.js")
     fixtures_module = client.get("/src/fixtures.js")
     beams_module = client.get("/src/beams.js")
+    main_module = client.get("/src/main.js")
 
     assert index.status_code == 200
     assert index.headers["cache-control"] == "no-store"
@@ -660,6 +661,8 @@ def test_frontend_resolves_three_and_orbit_controls_from_one_import_map(
     assert "F · Faisceau" not in index.text
     assert 'id="placement-panel-hide"' in index.text
     assert 'id="placement-panel-show"' in index.text
+    assert 'id="dj-stand-add"' in index.text
+    assert 'id="dj-stand-remove"' in index.text
     assert 'id="about-open"' in index.text
     assert "Importer les macros Rekordbox [macro.db3]" in index.text
     assert 'id="about-dialog"' in index.text
@@ -709,6 +712,10 @@ def test_frontend_resolves_three_and_orbit_controls_from_one_import_map(
     assert "transformControls.getHelper()" not in scene_module.text
     assert 'from "three"' in fixtures_module.text
     assert 'from "three"' in beams_module.text
+    assert "onAddDjStand:" in main_module.text
+    assert "onRemoveDjStand:" in main_module.text
+    assert "fixtureModule.addDjStandFixture" in main_module.text
+    assert "fixtureModule.removeDjStandFixture" in main_module.text
 
 
 def test_placement_api_updates_orients_and_restores_the_active_profile(
