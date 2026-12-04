@@ -10,7 +10,6 @@ const GOBO_SAMPLE_SIZE = 32;
 const PRISM_COPY_SCALE = 1;
 const PRISM_INNER_RADIUS = 1.85;
 const PRISM_OUTER_RADIUS = 3.75;
-const PRISM_EXTENT = PRISM_OUTER_RADIUS + PRISM_COPY_SCALE;
 const GOBO_CONE_LENGTH_RATIO = 0.82;
 const GOBO_CONE_OPACITY_RATIO = 0.75;
 
@@ -323,7 +322,7 @@ export function updateBeams(
         material.uniforms.beamOpacity.value = (selected ? 0.5 : 0.1)
           * density
           * (supplementalCone ? GOBO_CONE_OPACITY_RATIO : 1);
-        mesh.visible = !hasGobo || supplementalCone;
+        mesh.visible = !hasGobo;
         goboMaterial.uniforms.goboColor.value.set(
           selected ? 0xffffff : 0x8993a3,
         );
@@ -385,7 +384,7 @@ export function updateBeams(
         * volumeOpacity
         * density
         * (supplementalCone ? GOBO_CONE_OPACITY_RATIO : 1);
-      mesh.visible = intensity > 0.005 && (!hasGobo || supplementalCone);
+      mesh.visible = intensity > 0.005 && !hasGobo;
       goboMaterial.uniforms.goboColor.value.setRGB(
         ...state.colour_rgb.map((channel) => channel / 255),
         THREE.SRGBColorSpace,
@@ -452,7 +451,9 @@ function updateGoboProjection(beam, goboIndex, prismEnabled) {
     : texture;
   beam.fixture.lights.forEach((light) => {
     light.map = projectionTexture;
-    light.angle = beamLightAngleAtFloor(beam.fixture, light);
+    light.angle = prismEnabled
+      ? prismLightAngle(beam.fixture)
+      : beamLightAngleAtFloor(beam.fixture, light);
   });
   beam.parts.forEach((part) => {
     let geometry = (
@@ -657,7 +658,9 @@ function refreshGeometry(beam) {
     ? Math.min(beamLength, projectionDistance) * GOBO_CONE_LENGTH_RATIO
     : beamLength;
   beam.fixture.lights.forEach((light) => {
-    light.angle = beamLightAngleAtFloor(beam.fixture, light);
+    light.angle = beam.prismEnabled
+      ? prismLightAngle(beam.fixture)
+      : beamLightAngleAtFloor(beam.fixture, light);
   });
   let projectedRadius = supplementalCone
     ? projectedLightRadiusAtFloor(beam.fixture, beam.fixture.lights[0])
@@ -981,11 +984,11 @@ function createPrismGoboGeometry(source, fixture) {
           distance - nearDistance,
         );
         positions.push(
-          (sourcePositions[index * 3] * PRISM_COPY_SCALE
-            + offsetX * spreadRadius) / PRISM_EXTENT,
+          sourcePositions[index * 3] * PRISM_COPY_SCALE
+            + offsetX * spreadRadius,
           sourcePositions[index * 3 + 1],
-          (sourcePositions[index * 3 + 2] * PRISM_COPY_SCALE
-            + offsetZ * spreadRadius) / PRISM_EXTENT,
+          sourcePositions[index * 3 + 2] * PRISM_COPY_SCALE
+            + offsetZ * spreadRadius,
         );
         progresses.push(progress);
       }
@@ -1012,7 +1015,7 @@ function createPrismGoboTexture(image) {
   const context = canvas.getContext("2d");
   context.fillStyle = "#000";
   context.fillRect(0, 0, size, size);
-  const prismExtent = PRISM_EXTENT;
+  const prismExtent = PRISM_OUTER_RADIUS + PRISM_COPY_SCALE;
   const rings = [
     { count: 6, radius: PRISM_INNER_RADIUS, phase: 0 },
     { count: 12, radius: PRISM_OUTER_RADIUS, phase: Math.PI / 12 },
@@ -1044,6 +1047,12 @@ function createPrismGoboTexture(image) {
   return texture;
 }
 
+function prismLightAngle(fixture) {
+  const baseHalfAngle = THREE.MathUtils.degToRad(fixture.beamAngle / 2);
+  const prismExtent = PRISM_OUTER_RADIUS + PRISM_COPY_SCALE;
+  return Math.atan(Math.tan(baseHalfAngle) * prismExtent);
+}
+
 function beamLightAngleAtFloor(fixture, light) {
   const halfAngle = THREE.MathUtils.degToRad(fixture.beamAngle / 2);
   const projectionDistance = projectionDistanceAtFloor(fixture, light);
@@ -1062,10 +1071,8 @@ function prismOuterProjectionRadius(beam, light) {
   const halfAngle = THREE.MathUtils.degToRad(fixture.beamAngle / 2);
   const spread = Math.tan(halfAngle);
   const nearDistance = Math.min(0.18, fixture.beamLength * 0.04);
-  const outerRingRadius = spread
-    * Math.max(0, distance - nearDistance)
-    * PRISM_OUTER_RADIUS
-    / PRISM_EXTENT;
+  const outerRingRadius =
+    spread * Math.max(0, distance - nearDistance) * PRISM_OUTER_RADIUS;
   const fullGoboRadius = fixture.beamStartRadius + spread * distance;
   const sourceGeometry = beam.goboRayGeometries?.get(beam.goboSlot);
   const goboRadiusRatio = sourceGeometry
@@ -1073,8 +1080,7 @@ function prismOuterProjectionRadius(beam, light) {
       fixture.beamStartRadius + spread * fixture.beamLength
     )
     : PRISM_COPY_SCALE;
-  return outerRingRadius
-    + fullGoboRadius * goboRadiusRatio * PRISM_COPY_SCALE / PRISM_EXTENT;
+  return outerRingRadius + fullGoboRadius * goboRadiusRatio;
 }
 
 function maximumFarRadius(geometry) {
